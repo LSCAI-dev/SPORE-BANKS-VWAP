@@ -89,7 +89,7 @@ table.mx td.pos{color:var(--up)}table.mx td.neg{color:var(--dn)}
 .summary.compact .card{padding:8px 12px}
 .board-wrap{padding:6px 18px}
 #board{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
-#board table{min-width:760px;font-size:12.5px}
+#board table{min-width:980px;font-size:12.5px}
 #board th{color:var(--mut);font-weight:500;text-align:left;padding:6px;border-bottom:1px solid var(--line);white-space:nowrap}
 #board td{padding:7px 6px;vertical-align:top;border-bottom:1px solid var(--line)}
 #board td:last-child{text-align:left}
@@ -111,7 +111,7 @@ table.mx td.pos{color:var(--up)}table.mx td.neg{color:var(--dn)}
   <button data-t="avwap">AVWAP <span class="tsub">Setups A &amp; B</span></button>
   <button data-t="momentum">Momentum <span class="tsub">Setup C</span></button>
   <button data-t="weekly">Weekly</button>
-  <button data-t="regression">Regression <span class="tsub">4-yr log channel</span></button>
+  <button data-t="regression">Regression <span class="tsub">4-yr &amp; 6-mo channels</span></button>
 </nav>
 <div class="summary" id="summary"></div>
 <div data-tabs="overview" class="board-wrap"><div id="board"></div></div>
@@ -126,7 +126,8 @@ table.mx td.pos{color:var(--up)}table.mx td.neg{color:var(--dn)}
     <div data-tabs="avwap"><div class="pane-l" id="lgS"></div><div id="cS"></div></div>
     <div data-tabs="momentum"><div class="pane-l" id="lgO"></div><div id="cO"></div>
     <div class="pane-l" id="lgA"></div><div id="cA"></div></div>
-    <div data-tabs="regression"><div class="pane-l" id="lgR"></div><div id="cR"></div>
+    <div data-tabs="regression"><div class="wk-h" style="margin-top:2px;border-top:none;padding-top:0">4-year channel</div><div class="pane-l" id="lgR"></div><div id="cR"></div>
+      <div class="wk-h">6-month channel</div><div class="pane-l" id="lgR6"></div><div id="cR6"></div>
       <div class="pane-l" style="padding-top:2px"><span>Log price axis · <span style="color:#f5b400">━ 50% regression</span> · <span style="color:#26a69a">━ 100% / 75%</span> · <span style="color:#ef5350">━ 25% / 0%</span> · lines are straight on the log axis</span></div></div>
     <div data-tabs="weekly"><div class="wk-h">Weekly <span class="meta">— each bar = one SGX trading week (Mon–Fri)</span></div>
     <div class="pane-l" id="lgW"></div><div id="cW"></div>
@@ -135,11 +136,13 @@ table.mx td.pos{color:var(--up)}table.mx td.neg{color:var(--dn)}
   <div class="side" data-tabs="avwap momentum regression">
     <h3 id="sideT"></h3>
     <div data-tabs="regression">
-      <h3 style="margin-top:4px">Regression channel</h3>
+      <h3 style="margin-top:4px">4-year channel</h3>
       <div id="regBox"></div>
+      <h3 style="margin-top:16px">6-month channel</h3>
+      <div id="regBox6"></div>
       <details class="rules"><summary>How the channel is built</summary>
         <ul>
-          <li><b>Window:</b> the most recent 4 years of daily bars.</li>
+          <li><b>Window:</b> the most recent 4 years (top chart) and the most recent 6 months (bottom chart) of daily bars. Each channel is fitted separately to its own window.</li>
           <li><b>50% line:</b> least-squares linear regression of log(close) against time. On the log axis it is a straight line; its slope is a constant % growth rate per year.</li>
           <li><b>100% line:</b> parallel to the regression line, shifted up until it touches the highest peak (the daily high furthest above the regression line, measured on the log scale).</li>
           <li><b>0% line:</b> parallel, shifted down until it touches the lowest trough (the daily low furthest below the regression line).</li>
@@ -581,6 +584,8 @@ function renderBoard(){
     const chg=(L.close/P.close-1)*100,f5=D[n].f5,of=OF_LABEL(f5);
     const WB=weekly(B),wc=WB.map(x=>x.close),e13=ema(wc,13),e26=ema(wc,26),w=WB.length-1;
     const wt=wc[w]>e13[w]&&e13[w]>e26[w]?['Up','pos']:wc[w]<e13[w]&&e13[w]<e26[w]?['Down','neg']:['Mixed','amb'];
+    const G4=regChannel(B,4),G6=regChannel(B,0.5);
+    const rg=(G,lbl)=>G?`<div><span class="meta">${lbl}</span> <b>${G.pos.toFixed(0)}%</b> <span class="meta">· trend</span> <span class="${G.growth>=0?'pos':'neg'}">${G.growth>=0?'+':''}${G.growth.toFixed(1)}%/yr</span> <span class="meta">· R² ${G.r2.toFixed(2)}</span></div>`:`<div class="meta">${lbl} —</div>`;
     const al=[];
     if(R){R.exits.forEach(x=>al.push(['A/B: '+x,'amb']))}
     if(T.hold){if(L.close<C.e21[n])al.push(['C: close < EMA 21 → sell all','neg']);else if(L.close<C.e8[n])al.push(['C: close < EMA 8 → sell half','amb']);if(T.down3(n))al.push(['C: MACD hist down 3 → tighten','amb'])}
@@ -592,11 +597,12 @@ function renderBoard(){
       <td>${k.long?badge('LONG','pos'):badge(k.n+' / 5',k.n>=3?'amb':'neg')}<br><span class="meta">${T.hold?`Holding ${T.hold}% · stop ${f2(T.tr)}`:'Flat'} · EMA 21 ${f2(C.e21[n])}</span></td>
       <td>Ask ${(f5*100).toFixed(0)}% / Bid ${((1-f5)*100).toFixed(0)}%<br><span class="${of[1]}" style="font-size:11.5px">${of[0].split(' — ')[0]}</span></td>
       <td><span class="${wt[1]}">${wt[0]}</span><br><span class="meta">EMA 13 ${f2(e13[w])} / 26 ${f2(e26[w])}</span></td>
+      <td style="white-space:nowrap">${rg(G4,'4y')}${rg(G6,'6m')}</td>
       <td>${al.length?al.map(x=>`<div class="${x[1]}" style="font-size:11.5px">${x[0]}</div>`).join(''):'<span class="meta">None</span>'}</td>
-      <td style="white-space:nowrap"><button class="go" data-s="${b.sym}" data-t="avwap">AVWAP ›</button><button class="go" data-s="${b.sym}" data-t="momentum">Momentum ›</button><button class="go" data-s="${b.sym}" data-t="weekly">Weekly ›</button></td></tr>`;
+      <td style="white-space:nowrap"><button class="go" data-s="${b.sym}" data-t="avwap">AVWAP ›</button><button class="go" data-s="${b.sym}" data-t="momentum">Momentum ›</button><button class="go" data-s="${b.sym}" data-t="weekly">Weekly ›</button><button class="go" data-s="${b.sym}" data-t="regression">Regression ›</button></td></tr>`;
   });
-  el.innerHTML=`<table><tr><th>Bank</th><th>Setups A/B (AVWAP)</th><th>Setup C (Momentum)</th><th>Order flow 5-day</th><th>Weekly trend</th><th>Alerts on last bar</th><th></th></tr>${rows}</table>
-    <div class="note" style="margin-top:8px">Daily close data. Click a bank's button to open that tab. Verify levels on your broker terminal before acting.</div>`;
+  el.innerHTML=`<table><tr><th>Bank</th><th>Setups A/B (AVWAP)</th><th>Setup C (Momentum)</th><th>Order flow 5-day</th><th>Weekly trend</th><th>Regression channel position</th><th>Alerts on last bar</th><th></th></tr>${rows}</table>
+    <div class="note" style="margin-top:8px">Daily close data. Regression channel position: 0% = trough line, 50% = regression (trend) line, 100% = peak line; trend = the regression line's growth rate per year. Click a bank's button to open that tab. Verify levels on your broker terminal before acting.</div>`;
   el.querySelectorAll('button.go').forEach(x=>x.onclick=()=>{current=x.dataset.s;try{localStorage.setItem('bank',current)}catch(e){};setTab(x.dataset.t)});
 }
 function renderSummary(active){
@@ -615,7 +621,7 @@ function renderSummary(active){
     const R=evalRules(b.sym);
     const kc=setupC(B).at(n);let bd=R?[R.status,R.cls]:null;
     if(TAB==='momentum')bd=kc.long?['C: LONG','pos']:['C: '+kc.n+' / 5',kc.n>=3?'amb':'neg'];
-    else if(TAB==='regression'){const G=regChannel(B);bd=G?['Channel '+G.pos.toFixed(0)+'%',G.pos>=75?'neg':G.pos<=25?'pos':'amb']:null}
+    else if(TAB==='regression'){const G=regChannel(B),G6=regChannel(B,0.5);bd=G?['4y '+G.pos.toFixed(0)+'% · 6m '+(G6?G6.pos.toFixed(0)+'%':'—'),'amb']:null}
     else if(TAB==='weekly'){const WB=weekly(B),wc=WB.map(x=>x.close),e13=ema(wc,13),e26=ema(wc,26),w=WB.length-1;bd=wc[w]>e13[w]&&e13[w]>e26[w]?['Weekly: Up','pos']:wc[w]<e13[w]&&e13[w]<e26[w]?['Weekly: Down','neg']:['Weekly: Mixed','amb']}
     d.innerHTML=`${bd?`<span class="cstat status ${bd[1]}">${bd[0]}</span>`:''}<div class="t"><span class="nm">${b.nm} <span class="meta">${b.sym.replace('.SI','')}</span></span><span class="px">${f2(L.close)}</span></div>
     <div class="${sgn(chg)}" style="text-align:right;font-variant-numeric:tabular-nums">${chg>=0?'+':''}${f2(chg)} (${pct>=0?'+':''}${pct.toFixed(2)}%)</div>
@@ -639,34 +645,40 @@ show=function(sym){
   if(TAB==='overview'){renderSummary(sym);renderBoard();renderHistory(sym);return}
   const AV=TAB==='avwap',MO=TAB==='momentum';
   if(TAB==='regression'){
-    const B=bars(sym),G=regChannel(B),W=document.querySelector('.charts').clientWidth-12;
-    const cr=LightweightCharts.createChart(document.getElementById('cR'),{...baseOpt(560),width:W});wcharts=[cr];
-    cr.priceScale('right').applyOptions({mode:LightweightCharts.PriceScaleMode.Logarithmic,scaleMargins:{top:0.06,bottom:0.06}});
-    if(!G){document.getElementById('lgR').textContent='Not enough data for a regression channel.';return}
-    const cs_=cr.addCandlestickSeries({upColor:'#26a69a',downColor:'#ef5350',borderVisible:false,wickUpColor:'#26a69a',wickDownColor:'#ef5350',priceLineVisible:false});
-    cs_.setData(G.R.map(({volume,...r})=>r));
-    const spec=[[100,'#26a69a',2,0],[75,'rgba(38,166,154,.75)',1,2],[50,'#f5b400',2,0],[25,'rgba(239,83,80,.75)',1,2],[0,'#ef5350',2,0]];
-    spec.forEach(([k,c,w,st])=>{const l=cr.addLineSeries({color:c,lineWidth:w,lineStyle:st,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,title:k+'%'});
-      l.setData(G.R.map((r,i)=>({time:r.time,value:G.lv(k,i)})))});
-    cs_.setMarkers([{time:G.peak.time,position:'aboveBar',color:'#26a69a',shape:'arrowDown',text:'Peak touch'},{time:G.trough.time,position:'belowBar',color:'#ef5350',shape:'arrowUp',text:'Trough touch'}].sort((x,y)=>x.time<y.time?-1:1));
-    cr.timeScale().fitContent();
-    const n=G.R.length-1,cl=G.R[n].close;
-    const rl=i=>{const r=G.R[i];const d=Math.log10(r.close)-G.fit[i],p=d>=0?50+50*d/G.lines[100]:50-50*d/G.lines[0];
-      document.getElementById('lgR').innerHTML=`<b>${b.nm}</b> ${r.time} O ${f2(r.open)} H ${f2(r.high)} L ${f2(r.low)} C ${f2(r.close)} · <span style="color:#26a69a">100% ${f2(G.lv(100,i))}</span> <span style="color:rgba(38,166,154,.8)">75% ${f2(G.lv(75,i))}</span> <span style="color:#f5b400">50% ${f2(G.lv(50,i))}</span> <span style="color:rgba(239,83,80,.8)">25% ${f2(G.lv(25,i))}</span> <span style="color:#ef5350">0% ${f2(G.lv(0,i))}</span> · channel position <b>${p.toFixed(0)}%</b>`};
-    rl(n);const ix={};G.R.forEach((r,i)=>ix[r.time]=i);
-    cr.subscribeCrosshairMove(p=>{if(!p||!p.time){rl(n);return}const t=typeof p.time==='string'?p.time:`${p.time.year}-${String(p.time.month).padStart(2,'0')}-${String(p.time.day).padStart(2,'0')}`;if(ix[t]!=null)rl(ix[t])});
+    const B=bars(sym),W=document.querySelector('.charts').clientWidth-12;
     document.getElementById('sideT').textContent=`${b.nm} (${sym})`;
-    const rows=[100,75,50,25,0].map(k=>{const v=G.lv(k,n);return `<tr${k===50?' style="color:#f5b400"':''}><td>${k}%${k===50?' (regression)':''}</td><td>${f2(v)} <span class="meta">(${v>=cl?'+':''}${((v/cl-1)*100).toFixed(1)}%)</span></td></tr>`});
-    let at=rows.findIndex((_,j)=>cl>=G.lv([100,75,50,25,0][j],n));if(at<0)at=rows.length;rows.splice(at,0,`<tr class="cur"><td>Last close</td><td>${f2(cl)}</td></tr>`);
-    document.getElementById('regBox').innerHTML=`<div class="status ${G.pos>=75?'neg':G.pos<=25?'pos':'amb'}">Channel position ${G.pos.toFixed(0)}%</div>
-      <table style="margin-top:8px">${rows.join('')}</table>
-      <table style="margin-top:8px"><tr><td>Window</td><td>${G.R[0].time} → ${G.R[n].time} (${G.years.toFixed(1)} yrs)</td></tr>
-      <tr><td>Trend growth</td><td>${G.growth>=0?'+':''}${G.growth.toFixed(1)}% / yr</td></tr>
-      <tr><td>R² (fit)</td><td>${G.r2.toFixed(2)}</td></tr>
-      <tr><td>Peak touch</td><td>${G.peak.time} · H ${f2(G.peak.high)}</td></tr>
-      <tr><td>Trough touch</td><td>${G.trough.time} · L ${f2(G.trough.low)}</td></tr></table>
-      ${G.years<3.9?`<div class="warn">Only ${G.years.toFixed(1)} years of data loaded so far — the channel uses all of it. It will use 4 years once the data update fetches the longer history.</div>`:''}
-      <div class="note">Levels are today's values of each line (they rise along the trend every day). Verify against your broker terminal before acting.</div>`;
+    const drawReg=(years,cId,lgId,boxId,h,label)=>{
+      const G=regChannel(B,years);
+      const cr=LightweightCharts.createChart(document.getElementById(cId),{...baseOpt(h),width:W});wcharts.push(cr);
+      cr.priceScale('right').applyOptions({mode:LightweightCharts.PriceScaleMode.Logarithmic,scaleMargins:{top:0.06,bottom:0.06}});
+      if(!G){document.getElementById(lgId).textContent='Not enough data for a regression channel.';document.getElementById(boxId).innerHTML='';return}
+      const cs_=cr.addCandlestickSeries({upColor:'#26a69a',downColor:'#ef5350',borderVisible:false,wickUpColor:'#26a69a',wickDownColor:'#ef5350',priceLineVisible:false});
+      cs_.setData(G.R.map(({volume,...r})=>r));
+      const spec=[[100,'#26a69a',2,0],[75,'rgba(38,166,154,.75)',1,2],[50,'#f5b400',2,0],[25,'rgba(239,83,80,.75)',1,2],[0,'#ef5350',2,0]];
+      spec.forEach(([k,c,w,st])=>{const l=cr.addLineSeries({color:c,lineWidth:w,lineStyle:st,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,title:k+'%'});
+        l.setData(G.R.map((r,i)=>({time:r.time,value:G.lv(k,i)})))});
+      cs_.setMarkers([{time:G.peak.time,position:'aboveBar',color:'#26a69a',shape:'arrowDown',text:'Peak touch'},{time:G.trough.time,position:'belowBar',color:'#ef5350',shape:'arrowUp',text:'Trough touch'}].sort((x,y)=>x.time<y.time?-1:1));
+      cr.timeScale().fitContent();
+      const n=G.R.length-1,cl=G.R[n].close;
+      const rl=i=>{const r=G.R[i];const d=Math.log10(r.close)-G.fit[i],p=d>=0?50+50*d/G.lines[100]:50-50*d/G.lines[0];
+        document.getElementById(lgId).innerHTML=`<b>${b.nm} · ${label}</b> ${r.time} O ${f2(r.open)} H ${f2(r.high)} L ${f2(r.low)} C ${f2(r.close)} · <span style="color:#26a69a">100% ${f2(G.lv(100,i))}</span> <span style="color:rgba(38,166,154,.8)">75% ${f2(G.lv(75,i))}</span> <span style="color:#f5b400">50% ${f2(G.lv(50,i))}</span> <span style="color:rgba(239,83,80,.8)">25% ${f2(G.lv(25,i))}</span> <span style="color:#ef5350">0% ${f2(G.lv(0,i))}</span> · channel position <b>${p.toFixed(0)}%</b>`};
+      rl(n);const ix={};G.R.forEach((r,i)=>ix[r.time]=i);
+      cr.subscribeCrosshairMove(p=>{if(!p||!p.time){rl(n);return}const t=typeof p.time==='string'?p.time:`${p.time.year}-${String(p.time.month).padStart(2,'0')}-${String(p.time.day).padStart(2,'0')}`;if(ix[t]!=null)rl(ix[t])});
+      const rows=[100,75,50,25,0].map(k=>{const v=G.lv(k,n);return `<tr${k===50?' style="color:#f5b400"':''}><td>${k}%${k===50?' (regression)':''}</td><td>${f2(v)} <span class="meta">(${v>=cl?'+':''}${((v/cl-1)*100).toFixed(1)}%)</span></td></tr>`});
+      let at=rows.findIndex((_,j)=>cl>=G.lv([100,75,50,25,0][j],n));if(at<0)at=rows.length;rows.splice(at,0,`<tr class="cur"><td>Last close</td><td>${f2(cl)}</td></tr>`);
+      const short=years<3.9&&G.years<years*0.95;
+      document.getElementById(boxId).innerHTML=`<div class="status amb">Channel position ${G.pos.toFixed(0)}%</div>
+        <table style="margin-top:8px">${rows.join('')}</table>
+        <table style="margin-top:8px"><tr><td>Window</td><td>${G.R[0].time} → ${G.R[n].time} (${years>=1?G.years.toFixed(1)+' yrs':(G.years*12).toFixed(1)+' months'})</td></tr>
+        <tr><td>Trend growth</td><td>${G.growth>=0?'+':''}${G.growth.toFixed(1)}% / yr</td></tr>
+        <tr><td>R² (fit)</td><td>${G.r2.toFixed(2)}</td></tr>
+        <tr><td>Peak touch</td><td>${G.peak.time} · H ${f2(G.peak.high)}</td></tr>
+        <tr><td>Trough touch</td><td>${G.trough.time} · L ${f2(G.trough.low)}</td></tr></table>
+        ${years>=4&&G.years<3.9?`<div class="warn">Only ${G.years.toFixed(1)} years of data loaded — the channel uses all of it.</div>`:''}`;
+    };
+    drawReg(4,'cR','lgR','regBox',480,'4-year');
+    drawReg(0.5,'cR6','lgR6','regBox6',380,'6-month');
+    document.getElementById('regBox6').insertAdjacentHTML('beforeend','<div class="note">Levels are today\'s values of each line (they move along the trend every day). Verify against your broker terminal before acting.</div>');
     renderSummary(sym);return;
   }
   const {B,M,S,A,D}=calc(sym);
