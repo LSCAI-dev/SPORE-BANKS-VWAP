@@ -111,10 +111,11 @@ table.mx td.pos{color:var(--up)}table.mx td.neg{color:var(--dn)}
   <button data-t="avwap">AVWAP <span class="tsub">Setups A &amp; B</span></button>
   <button data-t="momentum">Momentum <span class="tsub">Setup C</span></button>
   <button data-t="weekly">Weekly</button>
+  <button data-t="regression">Regression <span class="tsub">4-yr log channel</span></button>
 </nav>
 <div class="summary" id="summary"></div>
 <div data-tabs="overview" class="board-wrap"><div id="board"></div></div>
-<div class="main" data-tabs="avwap momentum weekly">
+<div class="main" data-tabs="avwap momentum weekly regression">
   <div class="charts">
     <div data-tabs="avwap momentum"><div class="pane-l" id="lgP"></div><div id="cP"></div>
     <div class="pane-l" id="lgV" style="padding-top:2px"></div><div id="cV"></div>
@@ -125,12 +126,29 @@ table.mx td.pos{color:var(--up)}table.mx td.neg{color:var(--dn)}
     <div data-tabs="avwap"><div class="pane-l" id="lgS"></div><div id="cS"></div></div>
     <div data-tabs="momentum"><div class="pane-l" id="lgO"></div><div id="cO"></div>
     <div class="pane-l" id="lgA"></div><div id="cA"></div></div>
+    <div data-tabs="regression"><div class="pane-l" id="lgR"></div><div id="cR"></div>
+      <div class="pane-l" style="padding-top:2px"><span>Log price axis · <span style="color:#f5b400">━ 50% regression</span> · <span style="color:#26a69a">━ 100% / 75%</span> · <span style="color:#ef5350">━ 25% / 0%</span> · lines are straight on the log axis</span></div></div>
     <div data-tabs="weekly"><div class="wk-h">Weekly <span class="meta">— each bar = one SGX trading week (Mon–Fri)</span></div>
     <div class="pane-l" id="lgW"></div><div id="cW"></div>
     <div class="pane-l" id="lgWM"></div><div id="cWM"></div></div>
   </div>
-  <div class="side" data-tabs="avwap momentum">
+  <div class="side" data-tabs="avwap momentum regression">
     <h3 id="sideT"></h3>
+    <div data-tabs="regression">
+      <h3 style="margin-top:4px">Regression channel</h3>
+      <div id="regBox"></div>
+      <details class="rules"><summary>How the channel is built</summary>
+        <ul>
+          <li><b>Window:</b> the most recent 4 years of daily bars.</li>
+          <li><b>50% line:</b> least-squares linear regression of log(close) against time. On the log axis it is a straight line; its slope is a constant % growth rate per year.</li>
+          <li><b>100% line:</b> parallel to the regression line, shifted up until it touches the highest peak (the daily high furthest above the regression line, measured on the log scale).</li>
+          <li><b>0% line:</b> parallel, shifted down until it touches the lowest trough (the daily low furthest below the regression line).</li>
+          <li><b>75%</b> = halfway between 50% and 100%; <b>25%</b> = halfway between 0% and 50% (halfway on the log scale).</li>
+          <li><b>Channel position:</b> where today's close sits — 50% = on the trend line, 100% = at the peak line, 0% = at the trough line.</li>
+          <li><b>R²</b> shows how well a straight-line trend fits (1 = perfect). The channel is a statistical envelope of past prices, not a forecast; the lines move as new data arrives.</li>
+        </ul>
+      </details>
+    </div>
     <div data-tabs="avwap">
     <div class="ancbox">
       <label for="anc">AVWAP anchor date (YYYY-MM-DD)</label>
@@ -507,6 +525,25 @@ function calc(sym){curSym=sym;const B=bars(sym);const c=B.map(b=>b.close);const 
 const f2=x=>x==null?'—':x.toFixed(2), f3=x=>x==null?'—':x.toFixed(3);
 const sgn=x=>x>=0?'pos':'neg';
 
+/* ===== REGRESSION CHANNEL: last 4 years, log10(close) vs calendar time =====
+   50% = OLS fit; 100% / 0% = parallel lines through the largest log(high) above / log(low) below the fit;
+   75% / 25% = halfway (in log terms) between 50% and 100% / 0%. */
+function regChannel(B,years=4){
+  if(!B.length)return null;const lastT=Date.parse(B[B.length-1].time+'T00:00:00Z'),from=lastT-years*365.25*864e5;
+  let i0=B.findIndex(r=>Date.parse(r.time+'T00:00:00Z')>=from);if(i0<0)i0=0;
+  const R=B.slice(i0),t0=Date.parse(R[0].time+'T00:00:00Z'),x=R.map(r=>(Date.parse(r.time+'T00:00:00Z')-t0)/864e5),y=R.map(r=>Math.log10(r.close)),n=R.length;
+  if(n<30)return null;
+  const mx=x.reduce((a,b)=>a+b,0)/n,my=y.reduce((a,b)=>a+b,0)/n;let sxy=0,sxx=0,syy=0;
+  for(let i=0;i<n;i++){sxy+=(x[i]-mx)*(y[i]-my);sxx+=(x[i]-mx)**2;syy+=(y[i]-my)**2}
+  const b=sxy/sxx,a=my-b*mx,fit=x.map(v=>a+b*v);
+  let up=-Infinity,dn=Infinity,iu=0,idn=0;
+  R.forEach((r,i)=>{const hu=Math.log10(r.high)-fit[i],ld=Math.log10(r.low)-fit[i];if(hu>up){up=hu;iu=i}if(ld<dn){dn=ld;idn=i}});
+  const lines={100:up,75:up/2,50:0,25:dn/2,0:dn};
+  const lv=(k,i)=>10**(fit[i]+lines[k]);
+  const L=n-1,dev=Math.log10(R[L].close)-fit[L],pos=dev>=0?50+50*dev/up:50-50*dev/dn;
+  const res=y.reduce((s_,v,i)=>s_+(v-fit[i])**2,0),r2=1-res/syy;
+  return{R,i0,fit,lines,lv,pos,r2,growth:(10**(b*365.25)-1)*100,peak:R[iu],trough:R[idn],years:(x[L])/365.25}
+}
 /* ===== SETUP C SCAN HISTORY (from scans.json "c" field) ===== */
 let histCAll=false;
 function renderHistoryC(sym){
@@ -578,6 +615,7 @@ function renderSummary(active){
     const R=evalRules(b.sym);
     const kc=setupC(B).at(n);let bd=R?[R.status,R.cls]:null;
     if(TAB==='momentum')bd=kc.long?['C: LONG','pos']:['C: '+kc.n+' / 5',kc.n>=3?'amb':'neg'];
+    else if(TAB==='regression'){const G=regChannel(B);bd=G?['Channel '+G.pos.toFixed(0)+'%',G.pos>=75?'neg':G.pos<=25?'pos':'amb']:null}
     else if(TAB==='weekly'){const WB=weekly(B),wc=WB.map(x=>x.close),e13=ema(wc,13),e26=ema(wc,26),w=WB.length-1;bd=wc[w]>e13[w]&&e13[w]>e26[w]?['Weekly: Up','pos']:wc[w]<e13[w]&&e13[w]<e26[w]?['Weekly: Down','neg']:['Weekly: Mixed','amb']}
     d.innerHTML=`${bd?`<span class="cstat status ${bd[1]}">${bd[0]}</span>`:''}<div class="t"><span class="nm">${b.nm} <span class="meta">${b.sym.replace('.SI','')}</span></span><span class="px">${f2(L.close)}</span></div>
     <div class="${sgn(chg)}" style="text-align:right;font-variant-numeric:tabular-nums">${chg>=0?'+':''}${f2(chg)} (${pct>=0?'+':''}${pct.toFixed(2)}%)</div>
@@ -600,6 +638,37 @@ show=function(sym){
   charts.forEach(c=>c.remove());charts=[];wcharts.forEach(c=>c.remove());wcharts=[];
   if(TAB==='overview'){renderSummary(sym);renderBoard();renderHistory(sym);return}
   const AV=TAB==='avwap',MO=TAB==='momentum';
+  if(TAB==='regression'){
+    const B=bars(sym),G=regChannel(B),W=document.querySelector('.charts').clientWidth-12;
+    const cr=LightweightCharts.createChart(document.getElementById('cR'),{...baseOpt(560),width:W});wcharts=[cr];
+    cr.priceScale('right').applyOptions({mode:LightweightCharts.PriceScaleMode.Logarithmic,scaleMargins:{top:0.06,bottom:0.06}});
+    if(!G){document.getElementById('lgR').textContent='Not enough data for a regression channel.';return}
+    const cs_=cr.addCandlestickSeries({upColor:'#26a69a',downColor:'#ef5350',borderVisible:false,wickUpColor:'#26a69a',wickDownColor:'#ef5350',priceLineVisible:false});
+    cs_.setData(G.R.map(({volume,...r})=>r));
+    const spec=[[100,'#26a69a',2,0],[75,'rgba(38,166,154,.75)',1,2],[50,'#f5b400',2,0],[25,'rgba(239,83,80,.75)',1,2],[0,'#ef5350',2,0]];
+    spec.forEach(([k,c,w,st])=>{const l=cr.addLineSeries({color:c,lineWidth:w,lineStyle:st,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,title:k+'%'});
+      l.setData(G.R.map((r,i)=>({time:r.time,value:G.lv(k,i)})))});
+    cs_.setMarkers([{time:G.peak.time,position:'aboveBar',color:'#26a69a',shape:'arrowDown',text:'Peak touch'},{time:G.trough.time,position:'belowBar',color:'#ef5350',shape:'arrowUp',text:'Trough touch'}].sort((x,y)=>x.time<y.time?-1:1));
+    cr.timeScale().fitContent();
+    const n=G.R.length-1,cl=G.R[n].close;
+    const rl=i=>{const r=G.R[i];const d=Math.log10(r.close)-G.fit[i],p=d>=0?50+50*d/G.lines[100]:50-50*d/G.lines[0];
+      document.getElementById('lgR').innerHTML=`<b>${b.nm}</b> ${r.time} O ${f2(r.open)} H ${f2(r.high)} L ${f2(r.low)} C ${f2(r.close)} · <span style="color:#26a69a">100% ${f2(G.lv(100,i))}</span> <span style="color:rgba(38,166,154,.8)">75% ${f2(G.lv(75,i))}</span> <span style="color:#f5b400">50% ${f2(G.lv(50,i))}</span> <span style="color:rgba(239,83,80,.8)">25% ${f2(G.lv(25,i))}</span> <span style="color:#ef5350">0% ${f2(G.lv(0,i))}</span> · channel position <b>${p.toFixed(0)}%</b>`};
+    rl(n);const ix={};G.R.forEach((r,i)=>ix[r.time]=i);
+    cr.subscribeCrosshairMove(p=>{if(!p||!p.time){rl(n);return}const t=typeof p.time==='string'?p.time:`${p.time.year}-${String(p.time.month).padStart(2,'0')}-${String(p.time.day).padStart(2,'0')}`;if(ix[t]!=null)rl(ix[t])});
+    document.getElementById('sideT').textContent=`${b.nm} (${sym})`;
+    const rows=[100,75,50,25,0].map(k=>{const v=G.lv(k,n);return `<tr${k===50?' style="color:#f5b400"':''}><td>${k}%${k===50?' (regression)':''}</td><td>${f2(v)} <span class="meta">(${v>=cl?'+':''}${((v/cl-1)*100).toFixed(1)}%)</span></td></tr>`});
+    let at=rows.findIndex((_,j)=>cl>=G.lv([100,75,50,25,0][j],n));if(at<0)at=rows.length;rows.splice(at,0,`<tr class="cur"><td>Last close</td><td>${f2(cl)}</td></tr>`);
+    document.getElementById('regBox').innerHTML=`<div class="status ${G.pos>=75?'neg':G.pos<=25?'pos':'amb'}">Channel position ${G.pos.toFixed(0)}%</div>
+      <table style="margin-top:8px">${rows.join('')}</table>
+      <table style="margin-top:8px"><tr><td>Window</td><td>${G.R[0].time} → ${G.R[n].time} (${G.years.toFixed(1)} yrs)</td></tr>
+      <tr><td>Trend growth</td><td>${G.growth>=0?'+':''}${G.growth.toFixed(1)}% / yr</td></tr>
+      <tr><td>R² (fit)</td><td>${G.r2.toFixed(2)}</td></tr>
+      <tr><td>Peak touch</td><td>${G.peak.time} · H ${f2(G.peak.high)}</td></tr>
+      <tr><td>Trough touch</td><td>${G.trough.time} · L ${f2(G.trough.low)}</td></tr></table>
+      ${G.years<3.9?`<div class="warn">Only ${G.years.toFixed(1)} years of data loaded so far — the channel uses all of it. It will use 4 years once the data update fetches the longer history.</div>`:''}
+      <div class="note">Levels are today's values of each line (they rise along the trend every day). Verify against your broker terminal before acting.</div>`;
+    renderSummary(sym);return;
+  }
   const {B,M,S,A,D}=calc(sym);
   const W=document.querySelector('.charts').clientWidth-12;
   const cp=LightweightCharts.createChart(document.getElementById('cP'),{...baseOpt(360),width:W});
@@ -766,7 +835,7 @@ show=function(sym){
 document.getElementById('foot').innerHTML='Source: Yahoo Finance chart API (query1.finance.yahoo.com), daily OHLCV, prices unadjusted for dividends. Ask/bid volume: from broker time &amp; sales (delta.json, auction prints excluded) where imported, otherwise estimated as ask share = (C−L)/(H−L) of the day’s volume. Order-flow panel: daily delta = ask − bid volume; CVD summed from the AVWAP anchor bar. AVWAP uses typical price (H+L+C)/3 × volume from the anchor bar onward. Dividend announcement dates (config.json): DBS newsroom (6 Aug & 5 Nov 2026), OCBC media release (7 Aug 2026), UOB 1H26 results (7 Aug 2026). Data refreshes on weekdays after SGX close via GitHub Actions — verify against your broker terminal before acting.';
 let current='D05.SI';try{current=localStorage.getItem('bank')||current}catch(e){}
 /* ===== TABS: overview · avwap (Setups A & B) · momentum (Setup C) · weekly ===== */
-const TABS=['overview','avwap','momentum','weekly'];
+const TABS=['overview','avwap','momentum','weekly','regression'];
 let TAB=TABS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';
 function applyTab(){
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===TAB));
