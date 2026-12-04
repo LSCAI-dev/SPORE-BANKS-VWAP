@@ -88,12 +88,29 @@ table.mx td.pos{color:var(--up)}table.mx td.neg{color:var(--dn)}
 .summary.compact .kv,.summary.compact .tag,.summary.compact .card>div:last-child{display:none}
 .summary.compact .card{padding:8px 12px}
 .board-wrap{padding:6px 18px}
-#board{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+#board{padding:0}
 #board table{min-width:980px;font-size:12.5px}
 #board th{color:var(--mut);font-weight:500;text-align:left;padding:6px;border-bottom:1px solid var(--line);white-space:nowrap}
 #board td{padding:7px 6px;vertical-align:top;border-bottom:1px solid var(--line)}
 #board td:last-child{text-align:left}
 #board .go{font-size:11.5px;padding:3px 8px;margin:2px 4px 0 0}
+.presets{display:flex;gap:6px;align-items:center;padding:0 18px 8px;flex-wrap:wrap}
+.presets button{background:transparent;border:1px solid var(--line);border-radius:16px;padding:5px 12px;font-size:12.5px;color:var(--mut)}
+.presets button.on{border-color:var(--acc);color:var(--tx);background:rgba(88,166,255,.12)}
+.stale{margin:6px 18px 0;padding:8px 12px;border:1px solid var(--dn);background:rgba(239,83,80,.12);color:#ffb4b1;border-radius:8px;font-size:13px}
+.vgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:6px 18px}
+.vcard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.vcard .vhead{display:flex;justify-content:space-between;align-items:baseline}
+.vcard .vbig{font-size:17px;font-weight:700;letter-spacing:.4px;margin:8px 0 2px;display:inline-block;padding:4px 12px;border-radius:7px}
+.vbig.pos{background:rgba(38,166,154,.18);color:var(--up)}.vbig.neg{background:rgba(239,83,80,.18);color:var(--dn)}.vbig.amb{background:rgba(245,180,0,.16);color:var(--av)}
+.vwhy{font-size:12.5px;color:#c9d1d9;margin:4px 0 8px}
+.vstep{display:grid;grid-template-columns:22px 1fr;gap:2px 6px;padding:7px 0;border-top:1px solid var(--line);font-size:12.5px}
+.vstep .num{width:18px;height:18px;border-radius:50%;background:#21262d;color:var(--mut);font-size:11px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.vstep .ttl{color:var(--mut);font-size:11.5px;text-transform:uppercase;letter-spacing:.5px}
+.chip{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;margin:2px 4px 0 0;border:1px solid var(--line)}
+.chip.pos{color:var(--up);border-color:rgba(38,166,154,.5)}.chip.neg{color:var(--dn);border-color:rgba(239,83,80,.5)}.chip.amb{color:var(--av);border-color:rgba(245,180,0,.5)}.chip.off{opacity:.45}
+.vbtns{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}.vbtns button{font-size:12px;padding:5px 10px}
+@media(max-width:900px){.vgrid{grid-template-columns:1fr}}
 @media(max-width:900px){.summary{grid-template-columns:1fr}.main{grid-template-columns:1fr}}
 </style>
 </head>
@@ -106,16 +123,20 @@ table.mx td.pos{color:var(--up)}table.mx td.neg{color:var(--dn)}
   <a href="cvd.html" style="color:var(--acc);text-decoration:none;font-size:12px;border:1px solid var(--line);border-radius:5px;padding:3px 9px;white-space:nowrap">📊 Anchored CVD</a>
 </div>
 </header>
+<div id="stale" class="stale" style="display:none"></div>
 <nav class="tabs" id="tabs">
-  <button data-t="overview">Overview</button>
-  <button data-t="avwap">AVWAP <span class="tsub">Setups A &amp; B</span></button>
-  <button data-t="momentum">Momentum <span class="tsub">Setup C</span></button>
-  <button data-t="weekly">Weekly</button>
-  <button data-t="regression">Regression <span class="tsub">4-yr &amp; 6-mo channels</span></button>
+  <button data-t="overview">Today</button>
+  <button data-t="chart">Chart</button>
+  <button data-t="trend">Trend &amp; Results</button>
 </nav>
-<div class="summary" id="summary"></div>
-<div data-tabs="overview" class="board-wrap"><div id="board"></div></div>
-<div class="main" data-tabs="avwap momentum weekly regression">
+<div class="presets" id="presets" data-tabs="avwap momentum">
+  <span class="meta">Chart preset:</span>
+  <button data-p="avwap">Pullback · AVWAP <span class="tsub">Setups A &amp; B</span></button>
+  <button data-p="momentum">Momentum · EMA / ADX <span class="tsub">Setup C</span></button>
+</div>
+<div class="summary" id="summary" data-tabs="avwap momentum trend"></div>
+<div data-tabs="overview"><div id="board"></div></div>
+<div class="main" data-tabs="avwap momentum trend">
   <div class="charts">
     <div data-tabs="avwap momentum"><div class="pane-l" id="lgP"></div><div id="cP"></div>
     <div class="pane-l" id="lgV" style="padding-top:2px"></div><div id="cV"></div>
@@ -126,16 +147,16 @@ table.mx td.pos{color:var(--up)}table.mx td.neg{color:var(--dn)}
     <div data-tabs="avwap"><div class="pane-l" id="lgS"></div><div id="cS"></div></div>
     <div data-tabs="momentum"><div class="pane-l" id="lgO"></div><div id="cO"></div>
     <div class="pane-l" id="lgA"></div><div id="cA"></div></div>
-    <div data-tabs="regression"><div class="wk-h" style="margin-top:2px;border-top:none;padding-top:0">4-year channel</div><div class="pane-l" id="lgR"></div><div id="cR"></div>
-      <div class="wk-h">6-month channel</div><div class="pane-l" id="lgR6"></div><div id="cR6"></div>
+    <div data-tabs="trend"><div class="wk-h" style="margin-top:2px;border-top:none;padding-top:0">4-year regression channel</div><div class="pane-l" id="lgR"></div><div id="cR"></div>
+      <div class="wk-h">6-month regression channel <span class="meta">— short-term context; low R² = choppy, treat as rough</span></div><div class="pane-l" id="lgR6"></div><div id="cR6"></div>
       <div class="pane-l" style="padding-top:2px"><span>Log price axis · <span style="color:#f5b400">━ 50% regression</span> · <span style="color:#26a69a">━ 100% / 75%</span> · <span style="color:#ef5350">━ 25% / 0%</span> · lines are straight on the log axis</span></div></div>
-    <div data-tabs="weekly"><div class="wk-h">Weekly <span class="meta">— each bar = one SGX trading week (Mon–Fri)</span></div>
+    <div data-tabs="trend"><div class="wk-h">Weekly chart <span class="meta">— each bar = one SGX trading week (Mon–Fri)</span></div>
     <div class="pane-l" id="lgW"></div><div id="cW"></div>
     <div class="pane-l" id="lgWM"></div><div id="cWM"></div></div>
   </div>
-  <div class="side" data-tabs="avwap momentum regression">
+  <div class="side" data-tabs="avwap momentum trend">
     <h3 id="sideT"></h3>
-    <div data-tabs="regression">
+    <div data-tabs="trend">
       <h3 style="margin-top:4px">4-year channel</h3>
       <div id="regBox"></div>
       <h3 style="margin-top:16px">6-month channel</h3>
@@ -258,7 +279,7 @@ table.mx td.pos{color:var(--up)}table.mx td.neg{color:var(--dn)}
     </div>
   </div>
 </div>
-<div class="hist" data-tabs="momentum">
+<div class="hist" data-tabs="trend">
   <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
     <h3 style="margin:0">Scan history — Setup C — <span id="histCT"></span></h3>
     <div><button id="histCMore">Show all</button> <a href="scan_log.csv" download style="margin-left:8px;color:var(--acc);font-size:12px">⬇ Download CSV (all banks)</a></div>
@@ -267,7 +288,7 @@ table.mx td.pos{color:var(--up)}table.mx td.neg{color:var(--dn)}
   <div class="note">One scan saved per bank per trading day after the close (never re-saved). Checks: ADX = ADX &gt; 20 and +DI &gt; −DI · EMA = EMA 8 &gt; EMA 21 · Vol = 5-day avg &gt; 20-day avg · U/D = up/down volume (20d) &gt; 1.3× · OBV = at or above previous 20-session high. Position = hypothetical Setup C trade (C buy at the signal close; ½ at close &lt; EMA 8; exit at close &lt; EMA 21 or the stop). Next-day O/H/L/C filled in once the following session closes.</div>
   <div class="tw"><table id="histCTbl"></table></div>
 </div>
-<div class="hist" data-tabs="overview">
+<div class="hist" data-tabs="trend">
   <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
     <h3 style="margin:0">Scan history — <span id="histT"></span></h3>
     <div><button id="histMore">Show all</button> <a id="csvLink" href="scan_log.csv" download style="margin-left:8px;color:var(--acc);font-size:12px">⬇ Download CSV (all banks)</a></div>
@@ -464,7 +485,8 @@ function renderSetups(sym){
   if(!r){el.innerHTML='';return}
   const ck=v=>v?'<span class="pos">✓</span>':'<span class="neg">✗</span>';
   const rr=x=>`<span class="${x>=1.5?'pos':x>=1?'':'neg'}">${x.toFixed(1)}R</span>`;
-  let h=`<div class="status ${r.cls}">${r.status}</div>
+  const VV=verdict(sym),rn=`<div class="note" style="margin:0 0 8px;padding:6px 8px;border:1px solid var(--line);border-radius:6px">Regime: weekly <b class="${VV.wt.t==='Up'?'pos':VV.wt.t==='Down'?'neg':'amb'}">${VV.wt.t}</b>${VV.mkt?` · market <b class="${VV.mkt.ok?'pos':'neg'}">${VV.mkt.ok?'OK':'weak'}</b>`:''} → allowed: ${VV.allowed.length?VV.allowed.join(', '):'none (watch only)'} · verdict <b class="${VV.cls}">${VV.v}</b></div>`;
+  let h=rn+`<div class="status ${r.cls}">${r.status}</div>
   <div class="flt">Location (AVWAP) ${ck(r.c1)} · Momentum (MACD) ${ck(r.c2)} · Timing (STOCH) ${ck(r.c3)}</div>
   <div class="note" style="margin-top:4px">${r.h<0?`MACD bull cross next bar needs close ≥ <b>${f2(r.Cx)}</b>`:`MACD stays bullish unless close &lt; <b>${f2(r.Cx)}</b>`} · 15-day swing low ${f2(r.swLow)} / high ${f2(r.swHigh)}</div>`;
   if(r.nAnc<10)h+=`<div class="warn">⚠ Only ${r.nAnc} bars since anchor — bands are immature; treat σ targets with caution.</div>`;
@@ -476,7 +498,7 @@ function renderSetups(sym){
     <tr><td>Invalidation</td><td style="font-size:11px">${s.inval}</td></tr></table>
     ${s.r1<1?`<div class="warn">Target 1 is below 1R — weak reward:risk; prefer waiting for a better entry.</div>`:''}
     <div class="note">Size = (capital × 1%) ÷ ${f2(s.risk)}</div></div>`});
-  let hc='';
+  let hc=rn;
   { // Setup C — Claude for SGX banks
     const B=calc(sym).B,C=setupC(B),n=B.length-1,k=C.at(n),V=x=>(x/1e6).toFixed(2)+'M';
     const last=C.cross.length?C.cross[C.cross.length-1]:null;
@@ -575,34 +597,109 @@ function renderHistoryC(sym){
   more.onclick=()=>{histCAll=!histCAll;renderHistoryC(sym)};
 }
 /* ===== OVERVIEW BOARD: one row per bank ===== */
+function drawWeekly(B,b,W){
+  // ===== Weekly: candles + EMA 13 / EMA 26, and weekly MACD (12,26,9) =====
+  {
+    const WB=weekly(B),wc=WB.map(r=>r.close),e13=ema(wc,13),e26=ema(wc,26),WM=macd(wc),nw=WB.length;
+    const cw=LightweightCharts.createChart(document.getElementById('cW'),{...baseOpt(300),width:W});
+    const cwm=LightweightCharts.createChart(document.getElementById('cWM'),{...baseOpt(150),width:W});
+    wcharts.push(cw,cwm);
+    const wpair=[cw,cwm];
+    const wcand=cw.addCandlestickSeries({upColor:'#26a69a',downColor:'#ef5350',borderVisible:false,wickUpColor:'#26a69a',wickDownColor:'#ef5350'});
+    wcand.setData(WB.map(r=>({time:r.time,open:r.open,high:r.high,low:r.low,close:r.close})));
+    const el=(c)=>cw.addLineSeries({color:c,lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false});
+    const s13=el('#58a6ff'),s26=el('#ff9f43');
+    s13.setData(WB.map((r,i)=>i>=12?{time:r.time,value:e13[i]}:{time:r.time}));
+    s26.setData(WB.map((r,i)=>i>=25?{time:r.time,value:e26[i]}:{time:r.time}));
+    const wh=cwm.addHistogramSeries({priceLineVisible:false,lastValueVisible:false});
+    wh.setData(WB.map((r,i)=>WM[i]?{time:r.time,value:WM[i].h,color:WM[i].h>=0?(i&&WM[i-1]&&WM[i].h>=WM[i-1].h?'#26a69a':'rgba(38,166,154,.5)'):(i&&WM[i-1]&&WM[i].h<=WM[i-1].h?'#ef5350':'rgba(239,83,80,.5)')}:{time:r.time}));
+    const wml=cwm.addLineSeries({color:'#58a6ff',lineWidth:2,priceLineVisible:false});wml.setData(WB.map((r,i)=>WM[i]?{time:r.time,value:WM[i].m}:{time:r.time}));
+    const wsl=cwm.addLineSeries({color:'#ff9f43',lineWidth:1.5,priceLineVisible:false});wsl.setData(WB.map((r,i)=>WM[i]?{time:r.time,value:WM[i].s}:{time:r.time}));
+    wml.createPriceLine({price:0,color:'#3a414b',lineWidth:1,lineStyle:2,axisLabelVisible:false});
+    let wlock=false;wpair.forEach(c=>c.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(wlock||!r)return;wlock=true;wpair.forEach(o=>o!==c&&o.timeScale().setVisibleLogicalRange(r));wlock=false}));
+    cw.timeScale().setVisibleLogicalRange({from:Math.max(0,nw-80),to:nw+2});
+    const lastDay=B[B.length-1].time,inProg=new Date(lastDay+'T00:00:00Z').getUTCDay()!==5;
+    const wlg=i=>{const r=WB[i],m=WM[i],a13=i>=12?e13[i]:null,a26=i>=25?e26[i]:null;
+      let tr='';if(a13!=null&&a26!=null){tr=r.close>a13&&a13>a26?'<span class="pos">Uptrend — close above EMA 13 &gt; EMA 26</span>':r.close<a13&&a13<a26?'<span class="neg">Downtrend — close below EMA 13 &lt; EMA 26</span>':`<span class="amb">Mixed — EMA 13 ${a13>a26?'above':'below'} EMA 26, close ${r.close>a13?'above':'below'} EMA 13</span>`}
+      document.getElementById('lgW').innerHTML=`<b>${b.nm} weekly</b> w/c ${r.time}${i===nw-1&&inProg?' <span class="amb">(week in progress)</span>':''} O ${f2(r.open)} H ${f2(r.high)} L ${f2(r.low)} C ${f2(r.close)} <span style="color:#58a6ff">EMA 13 ${f2(a13)}</span> <span style="color:#ff9f43">EMA 26 ${f2(a26)}</span> · ${tr}`;
+      document.getElementById('lgWM').innerHTML=`Weekly MACD (12,26,9) <span style="color:#58a6ff">${f3(m&&m.m)}</span> <span style="color:#ff9f43">${f3(m&&m.s)}</span> <span class="${sgn(m?m.h:0)}">${f3(m&&m.h)}</span>${m?(m.h>=0?' <span class="pos">· above signal</span>':' <span class="neg">· below signal</span>'):' <span class="meta">· needs 26+ weeks of data</span>'}`;};
+    wlg(nw-1);const widx={};WB.forEach((r,i)=>widx[r.time]=i);
+    wpair.forEach(c=>c.subscribeCrosshairMove(p=>{if(!p||!p.time){wlg(nw-1);return}const t=typeof p.time==='string'?p.time:`${p.time.year}-${String(p.time.month).padStart(2,'0')}-${String(p.time.day).padStart(2,'0')}`;if(widx[t]!=null)wlg(widx[t])}));
+  }
+}
+/* ===== VERDICT: Regime -> Setup -> Confirmation -> Risk (one decision per bank) =====
+   Regime   : weekly trend (close vs EMA 13 vs EMA 26) + market filter (STI ETF ES3 weekly close vs EMA 26).
+   Allowed  : Up -> Setups A (AVWAP pullback) and C (momentum) · Down -> Setup B only (mean reversion, half size) · Mixed -> watch only.
+   Market   : if the STI is below its weekly EMA 26, no new longs (verdict capped at WATCH).
+   Confirm  : volume must not show selling pressure (5-day Bid >= 60%); 5-day Ask >= 50% or OBV at a new 20-session high = confirmed.
+   Risk     : A/B need Target 2 >= 1.5R; C uses the 1.5 x ATR initial stop. */
+function weeklyTrend(B){const WB=weekly(B),wc=WB.map(x=>x.close),e13=ema(wc,13),e26=ema(wc,26),w=WB.length-1;
+  const t=wc[w]>e13[w]&&e13[w]>e26[w]?'Up':wc[w]<e13[w]&&e13[w]<e26[w]?'Down':'Mixed';return{t,close:wc[w],e13:e13[w],e26:e26[w]}}
+function marketRegime(){if(!RAW||!RAW['ES3.SI'])return null;const B=bars('ES3.SI');if(B.length<140)return null;
+  const WB=weekly(B),wc=WB.map(x=>x.close),e26=ema(wc,26),w=WB.length-1;return{ok:wc[w]>e26[w],close:wc[w],e26:e26[w],last:B[B.length-1].time}}
+function verdict(sym){
+  const {B,S,D}=calc(sym),n=B.length-1,L=B[n],R=evalRules(sym),C=setupC(B),k=C.at(n),T=setupCTrades(B,C),wt=weeklyTrend(B),mkt=marketRegime(),G4=regChannel(B,4);
+  const allowed=wt.t==='Up'?['A','C']:wt.t==='Down'?['B']:[];
+  const f5=D[n].f5,conf=f5<=0.4?'no':(f5>=0.5||k.obv_ok)?'yes':'neutral';
+  const atr=T.atr[n],sA=R&&R.setups.find(x=>x.name[0]==='A'),sB=R&&R.setups.find(x=>x.name[0]==='B');
+  const kmin5=Math.min(...S.slice(-5).map(x=>x.k==null?100:x.k));
+  const st={
+    A:{name:'A · AVWAP pullback',ready:!!R&&R.status==='ENTRY',forming:!!R&&R.status==='WAIT',detail:R?R.status:'—',risk:sA?{entry:sA.entry,stop:sA.stop,r:sA.r2,t:sA.t2}:null},
+    B:{name:'B · Mean reversion',ready:!!sB&&R.m.h>0&&R.s.k>R.s.d&&kmin5<20,forming:!!sB,detail:sB?(R.m.h>0?'MACD turned up':'waiting for MACD to turn up'):'price not at −1σ',risk:sB?{entry:sB.entry,stop:sB.stop,r:sB.r2,t:sB.t2}:null},
+    C:{name:'C · Momentum',ready:k.long,forming:k.n>=3,detail:k.long?'LONG':k.n+' / 5',risk:atr?{entry:L.close,stop:L.close-1.5*atr,r:null,t:null}:null}};
+  const ok=id=>allowed.includes(id);
+  const ready=allowed.filter(id=>st[id].ready),forming=allowed.filter(id=>st[id].forming&&!st[id].ready);
+  let v,cls,why;
+  if(T.hold){v='HOLDING';cls='pos';why=`Setup C position ${T.hold}% · stop ${f2(T.tr)}`}
+  else if(!allowed.length){v='WATCH';cls='amb';why='Weekly trend mixed — no setup allowed until it turns up (A, C) or down (B)'}
+  else if(mkt&&!mkt.ok&&wt.t!=='Down'&&ready.length){v='WATCH';cls='amb';why='Setup ready but the market (STI) is below its weekly EMA 26 — no new longs'}
+  else if(ready.length){
+    const id=ready[0],rk=st[id].risk,rrOk=id==='C'||(rk&&rk.r!=null&&rk.r>=1.5);
+    if(mkt&&!mkt.ok){v='WATCH';cls='amb';why='Market (STI) weak — no new longs'}
+    else if(conf==='no'){v='WATCH';cls='amb';why=`${st[id].name} ready, but volume shows selling pressure`}
+    else if(!rrOk){v='WATCH';cls='amb';why=`${st[id].name} ready, but reward:risk ${rk&&rk.r!=null?rk.r.toFixed(1)+'R':'—'} < 1.5R`}
+    else{v=id==='B'?'BUY SETUP (½ size)':'BUY SETUP';cls='pos';why=`${st[id].name} ready${id==='B'?' — downtrend, counter-trend trade':''}`}
+  }
+  else if(forming.length){v='WATCH';cls='amb';why=`${forming.map(id=>st[id].name+' '+st[id].detail).join(' · ')} — not ready yet`}
+  else{v='NO TRADE';cls='neg';why=wt.t==='Down'?'Downtrend — wait for Setup B at −1σ with MACD turning up':'Uptrend but no setup forming'}
+  return{v,cls,why,wt,mkt,G4,allowed,st,conf,f5,k,T,R,L,atr};
+}
 function renderBoard(){
-  const el=document.getElementById('board');
-  const badge=(t,c)=>`<span class="status ${c}" style="font-size:10.5px;padding:1px 7px">${t}</span>`;
-  let rows='';
-  BANKS.forEach(b=>{
-    const {B,A,D}=calc(b.sym),n=B.length-1,L=B[n],P=B[n-1],a=A[n],R=evalRules(b.sym),C=setupC(B),k=C.at(n),T=setupCTrades(B,C);
-    const chg=(L.close/P.close-1)*100,f5=D[n].f5,of=OF_LABEL(f5);
-    const WB=weekly(B),wc=WB.map(x=>x.close),e13=ema(wc,13),e26=ema(wc,26),w=WB.length-1;
-    const wt=wc[w]>e13[w]&&e13[w]>e26[w]?['Up','pos']:wc[w]<e13[w]&&e13[w]<e26[w]?['Down','neg']:['Mixed','amb'];
-    const G4=regChannel(B,4),G6=regChannel(B,0.5);
-    const rg=(G,lbl)=>G?`<div><span class="meta">${lbl}</span> <b>${G.pos.toFixed(0)}%</b> <span class="meta">· trend</span> <span class="${G.growth>=0?'pos':'neg'}">${G.growth>=0?'+':''}${G.growth.toFixed(1)}%/yr</span> <span class="meta">· R² ${G.r2.toFixed(2)}</span></div>`:`<div class="meta">${lbl} —</div>`;
-    const al=[];
-    if(R){R.exits.forEach(x=>al.push(['A/B: '+x,'amb']))}
-    if(T.hold){if(L.close<C.e21[n])al.push(['C: close < EMA 21 → sell all','neg']);else if(L.close<C.e8[n])al.push(['C: close < EMA 8 → sell half','amb']);if(T.down3(n))al.push(['C: MACD hist down 3 → tighten','amb'])}
-    if(k.long&&!T.hold)al.push(['C: LONG signal','pos']);
-    const last=C.cross.length?C.cross[C.cross.length-1]:null;if(last&&last.i===n)al.push([`EMA 8/21 ${last.up?'bullish':'bearish'} cross today`,last.up?'pos':'neg']);
-    rows+=`<tr>
-      <td><b>${b.nm}</b> <span class="meta">${b.sym.replace('.SI','')}</span><br><span style="font-size:15px;font-weight:600">${f2(L.close)}</span> <span class="${chg>=0?'pos':'neg'}">${chg>=0?'+':''}${chg.toFixed(2)}%</span></td>
-      <td>${R?badge(R.status,R.cls):'—'}<br><span class="meta">AVWAP ${a?f2(a.vw):'—'} (${a?((L.close/a.vw-1)*100).toFixed(1)+'%':'—'})</span></td>
-      <td>${k.long?badge('LONG','pos'):badge(k.n+' / 5',k.n>=3?'amb':'neg')}<br><span class="meta">${T.hold?`Holding ${T.hold}% · stop ${f2(T.tr)}`:'Flat'} · EMA 21 ${f2(C.e21[n])}</span></td>
-      <td>Ask ${(f5*100).toFixed(0)}% / Bid ${((1-f5)*100).toFixed(0)}%<br><span class="${of[1]}" style="font-size:11.5px">${of[0].split(' — ')[0]}</span></td>
-      <td><span class="${wt[1]}">${wt[0]}</span><br><span class="meta">EMA 13 ${f2(e13[w])} / 26 ${f2(e26[w])}</span></td>
-      <td style="white-space:nowrap">${rg(G4,'4y')}${rg(G6,'6m')}</td>
-      <td>${al.length?al.map(x=>`<div class="${x[1]}" style="font-size:11.5px">${x[0]}</div>`).join(''):'<span class="meta">None</span>'}</td>
-      <td style="white-space:nowrap"><button class="go" data-s="${b.sym}" data-t="avwap">AVWAP ›</button><button class="go" data-s="${b.sym}" data-t="momentum">Momentum ›</button><button class="go" data-s="${b.sym}" data-t="weekly">Weekly ›</button><button class="go" data-s="${b.sym}" data-t="regression">Regression ›</button></td></tr>`;
-  });
-  el.innerHTML=`<table><tr><th>Bank</th><th>Setups A/B (AVWAP)</th><th>Setup C (Momentum)</th><th>Order flow 5-day</th><th>Weekly trend</th><th>Regression channel position</th><th>Alerts on last bar</th><th></th></tr>${rows}</table>
-    <div class="note" style="margin-top:8px">Daily close data. Regression channel position: 0% = trough line, 50% = regression (trend) line, 100% = peak line; trend = the regression line's growth rate per year. Click a bank's button to open that tab. Verify levels on your broker terminal before acting.</div>`;
+  const el=document.getElementById('board');const mkt=marketRegime();
+  const cards=BANKS.map(b=>{
+    const V=verdict(b.sym),{B}=calc(b.sym),n=B.length-1,L=B[n],P=B[n-1],chg=(L.close/P.close-1)*100;
+    const chip=(t,c)=>`<span class="chip ${c}">${t}</span>`;
+    const regime=`${chip('Weekly '+V.wt.t,V.wt.t==='Up'?'pos':V.wt.t==='Down'?'neg':'amb')}${V.G4?chip('4-yr channel '+V.G4.pos.toFixed(0)+'% · trend '+(V.G4.growth>=0?'+':'')+V.G4.growth.toFixed(0)+'%/yr',''):''}${V.mkt?chip('Market '+(V.mkt.ok?'OK':'weak'),V.mkt.ok?'pos':'neg'):chip('Market filter: data pending','off')}`;
+    const setups=['A','C','B'].map(id=>{const x=V.st[id],al=V.allowed.includes(id);
+      return chip(`${x.name}: ${x.ready?'ready':x.forming?(id==='C'?x.detail:'forming'):(id==='C'?x.detail:'—')}${al?'':' (not in this regime)'}`,!al?'off':x.ready?'pos':x.forming?'amb':'')}).join('');
+    const conf=V.conf==='yes'?chip('Confirmed','pos'):V.conf==='no'?chip('Selling pressure','neg'):chip('Neutral','amb');
+    const confTxt=`${conf} <span class="meta">5-day Ask ${(V.f5*100).toFixed(0)}% / Bid ${((1-V.f5)*100).toFixed(0)}% · OBV ${V.k.obv_ok?'new 20-session high':'below 20-session high'}</span>`;
+    const focus=(V.allowed.find(id=>V.st[id].ready)||V.allowed.find(id=>V.st[id].forming)||V.allowed[0]);
+    let risk='<span class="meta">No setup in play</span>';
+    if(V.T.hold)risk=`Holding ${V.T.hold}% (Setup C) · stop <b>${f2(V.T.tr)}</b> (${((V.T.tr/L.close-1)*100).toFixed(1)}%) · exit if close &lt; EMA 21 ${f2(V.k&&setupC(B).e21[n])}`;
+    else if(focus&&V.st[focus].risk){const r=V.st[focus].risk,rp=(r.entry-r.stop)/r.entry*100;
+      risk=`${V.st[focus].name}: entry <b>${f2(r.entry)}</b> · stop <b>${f2(r.stop)}</b> (risk ${rp.toFixed(1)}%)${r.r!=null?` · target ${f2(r.t)} = <b class="${r.r>=1.5?'pos':'neg'}">${r.r.toFixed(1)}R</b>`:' · trail 2 × ATR'}`}
+    const alerts=[];if(V.R)V.R.exits.forEach(x=>alerts.push(x));
+    const pre=focus==='C'?'momentum':'avwap';
+    return `<div class="vcard">
+      <div class="vhead"><span><b style="font-size:15px">${b.nm}</b> <span class="meta">${b.sym.replace('.SI','')}</span></span><span><b style="font-size:17px">${f2(L.close)}</b> <span class="${chg>=0?'pos':'neg'}">${chg>=0?'+':''}${chg.toFixed(2)}%</span></span></div>
+      <div class="vbig ${V.cls}">${V.v}</div><div class="vwhy">${V.why}</div>
+      <div class="vstep"><div class="num">1</div><div><div class="ttl">Regime</div>${regime}</div></div>
+      <div class="vstep"><div class="num">2</div><div><div class="ttl">Setup</div>${setups}</div></div>
+      <div class="vstep"><div class="num">3</div><div><div class="ttl">Confirmation</div>${confTxt}</div></div>
+      <div class="vstep"><div class="num">4</div><div><div class="ttl">Risk</div>${risk}</div></div>
+      ${alerts.length?`<div class="warn">${alerts.join('<br>')}</div>`:''}
+      <div class="vbtns"><button class="go" data-s="${b.sym}" data-t="${pre}">Chart ›</button><button class="go" data-s="${b.sym}" data-t="trend">Trend &amp; Results ›</button></div></div>`}).join('');
+  el.innerHTML=`<div class="vgrid">${cards}</div>
+    <div style="padding:2px 18px 0"><details class="rules"><summary>How the verdict works</summary>
+      <ol>
+        <li><b>Regime</b> — weekly trend: <span class="pos">Up</span> = close above EMA 13 above EMA 26; <span class="neg">Down</span> = the reverse; otherwise Mixed. Market filter: the STI (SPDR STI ETF, ES3) must close above its weekly EMA 26 for new longs. The 4-year channel position is shown for context.</li>
+        <li><b>Setup</b> — only setups that fit the regime count: <span class="pos">Up</span> → A (AVWAP pullback) and C (momentum); <span class="neg">Down</span> → B (mean reversion at −1σ/−2σ, half size); Mixed → none (watch only).</li>
+        <li><b>Confirmation</b> — volume must not show selling pressure (5-day Bid ≥ 60%). 5-day Ask ≥ 50% or OBV at a new 20-session high = confirmed.</li>
+        <li><b>Risk</b> — A and B need Target 2 ≥ 1.5R; C uses the 1.5 × ATR initial stop, then a 2 × ATR trail.</li>
+      </ol>
+      <p><b>Verdicts:</b> <span class="pos">BUY SETUP</span> = an allowed setup is ready and passes 3 and 4 · <span class="amb">WATCH</span> = forming, or ready but blocked by the market filter, volume or reward:risk · <span class="neg">NO TRADE</span> = nothing allowed is forming · <span class="pos">HOLDING</span> = a Setup C position is open.</p>
+      <p class="meta">Daily close data, rules-based screen only. Verify on your broker terminal before acting.</p></details></div>`;
   el.querySelectorAll('button.go').forEach(x=>x.onclick=()=>{current=x.dataset.s;try{localStorage.setItem('bank',current)}catch(e){};setTab(x.dataset.t)});
 }
 function renderSummary(active){
@@ -621,8 +718,8 @@ function renderSummary(active){
     const R=evalRules(b.sym);
     const kc=setupC(B).at(n);let bd=R?[R.status,R.cls]:null;
     if(TAB==='momentum')bd=kc.long?['C: LONG','pos']:['C: '+kc.n+' / 5',kc.n>=3?'amb':'neg'];
-    else if(TAB==='regression'){const G=regChannel(B),G6=regChannel(B,0.5);bd=G?['4y '+G.pos.toFixed(0)+'% · 6m '+(G6?G6.pos.toFixed(0)+'%':'—'),'amb']:null}
-    else if(TAB==='weekly'){const WB=weekly(B),wc=WB.map(x=>x.close),e13=ema(wc,13),e26=ema(wc,26),w=WB.length-1;bd=wc[w]>e13[w]&&e13[w]>e26[w]?['Weekly: Up','pos']:wc[w]<e13[w]&&e13[w]<e26[w]?['Weekly: Down','neg']:['Weekly: Mixed','amb']}
+    else if(TAB==='trend'){const G=regChannel(B),wt=weeklyTrend(B);bd=['Wkly '+wt.t+(G?' · 4y '+G.pos.toFixed(0)+'%':''),wt.t==='Up'?'pos':wt.t==='Down'?'neg':'amb']}
+    else if(TAB==='avwap'){const V=verdict(b.sym);bd=[V.v,V.cls]}
     d.innerHTML=`${bd?`<span class="cstat status ${bd[1]}">${bd[0]}</span>`:''}<div class="t"><span class="nm">${b.nm} <span class="meta">${b.sym.replace('.SI','')}</span></span><span class="px">${f2(L.close)}</span></div>
     <div class="${sgn(chg)}" style="text-align:right;font-variant-numeric:tabular-nums">${chg>=0?'+':''}${f2(chg)} (${pct>=0?'+':''}${pct.toFixed(2)}%)</div>
     <div class="kv"><span>AVWAP (${anchors[b.sym].slice(5)})</span><span>${a?f2(a.vw):'—'} <span class="${sgn(dist||0)}">${dist==null?'':(dist>=0?'+':'')+dist.toFixed(2)+'%'}</span></span>
@@ -644,7 +741,7 @@ show=function(sym){
   charts.forEach(c=>c.remove());charts=[];wcharts.forEach(c=>c.remove());wcharts=[];
   if(TAB==='overview'){renderSummary(sym);renderBoard();renderHistory(sym);return}
   const AV=TAB==='avwap',MO=TAB==='momentum';
-  if(TAB==='regression'){
+  if(TAB==='trend'){
     const B=bars(sym),W=document.querySelector('.charts').clientWidth-12;
     document.getElementById('sideT').textContent=`${b.nm} (${sym})`;
     const drawReg=(years,cId,lgId,boxId,h,label)=>{
@@ -678,6 +775,8 @@ show=function(sym){
     };
     drawReg(4,'cR','lgR','regBox',480,'4-year');
     drawReg(0.5,'cR6','lgR6','regBox6',380,'6-month');
+    drawWeekly(B,b,W);
+    renderHistory(sym);renderHistoryC(sym);
     document.getElementById('regBox6').insertAdjacentHTML('beforeend','<div class="note">Levels are today\'s values of each line (they move along the trend every day). Verify against your broker terminal before acting.</div>');
     renderSummary(sym);return;
   }
@@ -784,33 +883,6 @@ show=function(sym){
   lg(n-1);
   const idx={};B.forEach((r,i)=>idx[r.time]=i);
   charts.forEach(c=>c.subscribeCrosshairMove(p=>{if(!p||!p.time){lg(n-1);return}const t=typeof p.time==='string'?p.time:`${p.time.year}-${String(p.time.month).padStart(2,'0')}-${String(p.time.day).padStart(2,'0')}`;if(idx[t]!=null)lg(idx[t])}));
-  // ===== Weekly: candles + EMA 13 / EMA 26, and weekly MACD (12,26,9) =====
-  {
-    const WB=weekly(B),wc=WB.map(r=>r.close),e13=ema(wc,13),e26=ema(wc,26),WM=macd(wc),nw=WB.length;
-    const cw=LightweightCharts.createChart(document.getElementById('cW'),{...baseOpt(300),width:W});
-    const cwm=LightweightCharts.createChart(document.getElementById('cWM'),{...baseOpt(150),width:W});
-    wcharts=[cw,cwm];
-    const wcand=cw.addCandlestickSeries({upColor:'#26a69a',downColor:'#ef5350',borderVisible:false,wickUpColor:'#26a69a',wickDownColor:'#ef5350'});
-    wcand.setData(WB.map(r=>({time:r.time,open:r.open,high:r.high,low:r.low,close:r.close})));
-    const el=(c)=>cw.addLineSeries({color:c,lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false});
-    const s13=el('#58a6ff'),s26=el('#ff9f43');
-    s13.setData(WB.map((r,i)=>i>=12?{time:r.time,value:e13[i]}:{time:r.time}));
-    s26.setData(WB.map((r,i)=>i>=25?{time:r.time,value:e26[i]}:{time:r.time}));
-    const wh=cwm.addHistogramSeries({priceLineVisible:false,lastValueVisible:false});
-    wh.setData(WB.map((r,i)=>WM[i]?{time:r.time,value:WM[i].h,color:WM[i].h>=0?(i&&WM[i-1]&&WM[i].h>=WM[i-1].h?'#26a69a':'rgba(38,166,154,.5)'):(i&&WM[i-1]&&WM[i].h<=WM[i-1].h?'#ef5350':'rgba(239,83,80,.5)')}:{time:r.time}));
-    const wml=cwm.addLineSeries({color:'#58a6ff',lineWidth:2,priceLineVisible:false});wml.setData(WB.map((r,i)=>WM[i]?{time:r.time,value:WM[i].m}:{time:r.time}));
-    const wsl=cwm.addLineSeries({color:'#ff9f43',lineWidth:1.5,priceLineVisible:false});wsl.setData(WB.map((r,i)=>WM[i]?{time:r.time,value:WM[i].s}:{time:r.time}));
-    wml.createPriceLine({price:0,color:'#3a414b',lineWidth:1,lineStyle:2,axisLabelVisible:false});
-    let wlock=false;wcharts.forEach(c=>c.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(wlock||!r)return;wlock=true;wcharts.forEach(o=>o!==c&&o.timeScale().setVisibleLogicalRange(r));wlock=false}));
-    cw.timeScale().setVisibleLogicalRange({from:Math.max(0,nw-80),to:nw+2});
-    const lastDay=B[B.length-1].time,inProg=new Date(lastDay+'T00:00:00Z').getUTCDay()!==5;
-    const wlg=i=>{const r=WB[i],m=WM[i],a13=i>=12?e13[i]:null,a26=i>=25?e26[i]:null;
-      let tr='';if(a13!=null&&a26!=null){tr=r.close>a13&&a13>a26?'<span class="pos">Uptrend — close above EMA 13 &gt; EMA 26</span>':r.close<a13&&a13<a26?'<span class="neg">Downtrend — close below EMA 13 &lt; EMA 26</span>':`<span class="amb">Mixed — EMA 13 ${a13>a26?'above':'below'} EMA 26, close ${r.close>a13?'above':'below'} EMA 13</span>`}
-      document.getElementById('lgW').innerHTML=`<b>${b.nm} weekly</b> w/c ${r.time}${i===nw-1&&inProg?' <span class="amb">(week in progress)</span>':''} O ${f2(r.open)} H ${f2(r.high)} L ${f2(r.low)} C ${f2(r.close)} <span style="color:#58a6ff">EMA 13 ${f2(a13)}</span> <span style="color:#ff9f43">EMA 26 ${f2(a26)}</span> · ${tr}`;
-      document.getElementById('lgWM').innerHTML=`Weekly MACD (12,26,9) <span style="color:#58a6ff">${f3(m&&m.m)}</span> <span style="color:#ff9f43">${f3(m&&m.s)}</span> <span class="${sgn(m?m.h:0)}">${f3(m&&m.h)}</span>${m?(m.h>=0?' <span class="pos">· above signal</span>':' <span class="neg">· below signal</span>'):' <span class="meta">· needs 26+ weeks of data</span>'}`;};
-    wlg(nw-1);const widx={};WB.forEach((r,i)=>widx[r.time]=i);
-    wcharts.forEach(c=>c.subscribeCrosshairMove(p=>{if(!p||!p.time){wlg(nw-1);return}const t=typeof p.time==='string'?p.time:`${p.time.year}-${String(p.time.month).padStart(2,'0')}-${String(p.time.day).padStart(2,'0')}`;if(widx[t]!=null)wlg(widx[t])}));
-  }
   // side
   document.getElementById('sideT').textContent=`${b.nm} (${sym})`;
   const inp=document.getElementById('anc'),msg=document.getElementById('ancMsg');
@@ -847,17 +919,25 @@ show=function(sym){
 document.getElementById('foot').innerHTML='Source: Yahoo Finance chart API (query1.finance.yahoo.com), daily OHLCV, prices unadjusted for dividends. Ask/bid volume: from broker time &amp; sales (delta.json, auction prints excluded) where imported, otherwise estimated as ask share = (C−L)/(H−L) of the day’s volume. Order-flow panel: daily delta = ask − bid volume; CVD summed from the AVWAP anchor bar. AVWAP uses typical price (H+L+C)/3 × volume from the anchor bar onward. Dividend announcement dates (config.json): DBS newsroom (6 Aug & 5 Nov 2026), OCBC media release (7 Aug 2026), UOB 1H26 results (7 Aug 2026). Data refreshes on weekdays after SGX close via GitHub Actions — verify against your broker terminal before acting.';
 let current='D05.SI';try{current=localStorage.getItem('bank')||current}catch(e){}
 /* ===== TABS: overview · avwap (Setups A & B) · momentum (Setup C) · weekly ===== */
-const TABS=['overview','avwap','momentum','weekly','regression'];
-let TAB=TABS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';
+/* Tabs: Today (overview) · Chart (preset: avwap = Pullback, momentum = Momentum) · Trend & Results (trend) */
+const MODES=['overview','avwap','momentum','trend'];
+const HASH={'':'overview',today:'overview',overview:'overview',chart:null,pullback:'avwap',avwap:'avwap',momentum:'momentum',trend:'trend',weekly:'trend',regression:'trend'};
+let PRESET='avwap';try{PRESET=localStorage.getItem('preset')||'avwap'}catch(e){}
+const fromHash=()=>{const h=location.hash.slice(1);const m=HASH[h];return h==='chart'?PRESET:(m===undefined?'overview':m)};
+let TAB=fromHash();
 function applyTab(){
-  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===TAB));
+  const nav=TAB==='avwap'||TAB==='momentum'?'chart':TAB;
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===nav));
+  document.querySelectorAll('#presets button').forEach(b=>b.classList.toggle('on',b.dataset.p===TAB));
   document.querySelectorAll('[data-tabs]').forEach(el=>{el.style.display=el.dataset.tabs.split(' ').includes(TAB)?'':'none'});
-  document.querySelector('.main').classList.toggle('noside',TAB==='weekly');
-  document.getElementById('summary').classList.toggle('compact',TAB!=='overview');
+  document.getElementById('summary').classList.toggle('compact',true);
 }
-function setTab(t){if(!TABS.includes(t))return;TAB=t;try{history.replaceState(null,'',t==='overview'?location.pathname:'#'+t)}catch(e){location.hash=t}applyTab();if(RAW)show(current);window.scrollTo(0,0)}
+function setTab(t){if(t==='chart')t=PRESET;if(!MODES.includes(t))return;TAB=t;if(t==='avwap'||t==='momentum'){PRESET=t;try{localStorage.setItem('preset',t)}catch(e){}}
+  const h=t==='overview'?'':t==='avwap'?'#pullback':'#'+t;try{history.replaceState(null,'',location.pathname+h)}catch(e){location.hash=h}
+  applyTab();if(RAW)show(current);window.scrollTo(0,0)}
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.t));
-addEventListener('hashchange',()=>{const t=location.hash.slice(1)||'overview';if(t!==TAB&&TABS.includes(t)){TAB=t;applyTab();if(RAW)show(current)}});
+document.querySelectorAll('#presets button').forEach(b=>b.onclick=()=>setTab(b.dataset.p));
+addEventListener('hashchange',()=>{const t=fromHash();if(t!==TAB){TAB=t;applyTab();if(RAW)show(current)}});
 applyTab();
 const _show=show; show=sym=>{current=sym;_show(sym)};
 async function getJSON(f,optional){
@@ -866,6 +946,17 @@ async function getJSON(f,optional){
   if(!r.ok){if(optional)return null;throw new Error(f+' HTTP '+r.status)}
   return r.json();
 }
+/* Stale-data warning: the oldest bank's last bar vs the last trading day that should be in (weekdays; data lands ~18:20 SGT) */
+function expectedLastBar(){
+  const sg=new Date(Date.now()+8*3600e3);let d=new Date(Date.UTC(sg.getUTCFullYear(),sg.getUTCMonth(),sg.getUTCDate()));
+  const after=sg.getUTCHours()*60+sg.getUTCMinutes()>=19*60+30; // allow ~1 hour for the evening update
+  if(!after)d.setUTCDate(d.getUTCDate()-1);
+  while(d.getUTCDay()===0||d.getUTCDay()===6)d.setUTCDate(d.getUTCDate()-1);
+  return d.toISOString().slice(0,10)}
+function checkStale(lastBar,updated){
+  const exp=expectedLastBar(),el=document.getElementById('stale');
+  if(lastBar<exp){el.style.display='';el.innerHTML=`⚠ <b>Data may be stale.</b> Latest bar is <b>${lastBar}</b>; expected <b>${exp}</b> (last updated ${sgt(updated)}). If ${exp} was not an SGX holiday, run <b>Actions → Update bank data → Run workflow</b> on GitHub, then tap ↻ Reload data. Do not act on these levels until it is fixed.`}
+  else{el.style.display='none'}}
 async function loadData(){
   const st=document.getElementById('asof');st.textContent='Loading data…';
   try{
@@ -874,6 +965,7 @@ async function loadData(){
     if(!BANKS.some(b=>b.sym===current))current=BANKS[0].sym;
     const last=day(Math.max(...Object.values(RAW).map(a=>a[a.length-1][0])));
     st.textContent=`Data: ${j.source||'Yahoo Finance'} · last bar ${last} · updated ${sgt(j.updated)}${sc?` · scan log ${SCANS.length} records`:''}`;
+    checkStale(BANKS.map(b=>{const a=RAW[b.sym];return a?day(a[a.length-1][0]):'0000-00-00'}).sort()[0],j.updated);
     show(current);
   }catch(e){st.innerHTML='<span class="neg">Could not load data ('+e.message+')</span>'}
 }
