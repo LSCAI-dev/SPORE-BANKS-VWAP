@@ -8,11 +8,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="SG Banks">
+<meta name="apple-mobile-web-app-title" content="SGX Select">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<title>SG Banks — AVWAP · MACD · Stochastic</title>
+<title>SGX Select — AVWAP · MACD · Stochastic</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 :root{--bg:#0e1117;--panel:#161b22;--line:#262c36;--tx:#e6edf3;--mut:#8b949e;--up:#26a69a;--dn:#ef5350;--av:#f5b400;--acc:#58a6ff}
@@ -112,15 +112,30 @@ table.mx td.pos{color:var(--up)}table.mx td.neg{color:var(--dn)}
 .vbtns{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}.vbtns button{font-size:12px;padding:5px 10px}
 @media(max-width:900px){.vgrid{grid-template-columns:1fr}}
 @media(max-width:900px){.summary{grid-template-columns:1fr}.main{grid-template-columns:1fr}}
+#lvl{padding:4px 18px}
+#lvlTbl{border-collapse:collapse;font-size:12.5px;min-width:1180px;width:100%}
+#lvlTbl th,#lvlTbl td{padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+#lvlTbl th{color:var(--mut);font-weight:500;background:#1c2128}
+#lvlTbl th.grp{text-align:center;border-left:2px solid var(--line);color:var(--tx)}
+#lvlTbl td:first-child,#lvlTbl th:first-child{text-align:left;position:sticky;left:0;background:#161b22;z-index:1}
+#lvlTbl .gl{border-left:2px solid var(--line)}
+#lvlTbl tr.sel td{background:rgba(31,111,235,.12)}
+#lvlTbl tbody tr{cursor:pointer}
+.lvlbox{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow-x:auto}
+#ladTbl{border-collapse:collapse;font-size:12.5px;min-width:520px}
+#ladTbl td,#ladTbl th{padding:4px 10px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+#ladTbl td:first-child,#ladTbl th:first-child{text-align:left}
+#ladTbl tr.cur td{background:rgba(88,166,255,.14);font-weight:600}
+#ladTbl tr.av td{color:var(--av)}
 </style>
 </head>
 <body>
 <header>
-  <h1>Singapore Banks — DBS · OCBC · UOB</h1>
+  <h1>SGX Select</h1>
   <div class="meta" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
   <span id="asof">Loading data…</span>
   <button id="reload">↻ Reload data</button>
-  <a href="cvd.html" style="color:var(--acc);text-decoration:none;font-size:12px;border:1px solid var(--line);border-radius:5px;padding:3px 9px;white-space:nowrap">📊 Anchored CVD</a>
+  <span class="meta" title="Edit config.json on GitHub, then Actions → Update bank data → Run workflow">Stocks: edit config.json</span>
 </div>
 </header>
 <div id="stale" class="stale" style="display:none"></div>
@@ -128,6 +143,7 @@ table.mx td.pos{color:var(--up)}table.mx td.neg{color:var(--dn)}
   <button data-t="overview">Today</button>
   <button data-t="chart">Chart</button>
   <button data-t="trend">Trend &amp; Results</button>
+  <button data-t="levels">AVWAP vs Channels</button>
 </nav>
 <div class="presets" id="presets" data-tabs="avwap momentum">
   <span class="meta">Chart preset:</span>
@@ -136,6 +152,7 @@ table.mx td.pos{color:var(--up)}table.mx td.neg{color:var(--dn)}
 </div>
 <div class="summary" id="summary" data-tabs="avwap momentum trend"></div>
 <div data-tabs="overview"><div id="board"></div></div>
+<div data-tabs="levels"><div id="lvl"></div></div>
 <div class="main" data-tabs="avwap momentum trend">
   <div class="charts">
     <div data-tabs="avwap momentum"><div class="pane-l" id="lgP"></div><div id="cP"></div>
@@ -669,11 +686,12 @@ function renderBoard(){
   const cards=BANKS.map(b=>{
     const V=verdict(b.sym),{B}=calc(b.sym),n=B.length-1,L=B[n],P=B[n-1],chg=(L.close/P.close-1)*100;
     const chip=(t,c)=>`<span class="chip ${c}">${t}</span>`;
-    const regime=`${chip('Weekly '+V.wt.t,V.wt.t==='Up'?'pos':V.wt.t==='Down'?'neg':'amb')}${V.G4?chip('4-yr channel '+V.G4.pos.toFixed(0)+'% · trend '+(V.G4.growth>=0?'+':'')+V.G4.growth.toFixed(0)+'%/yr',''):''}${V.mkt?chip('Market '+(V.mkt.ok?'OK':'weak'),V.mkt.ok?'pos':'neg'):chip('Market filter: data pending','off')}`;
+    const G6=regChannel(B,0.5),f1=buyShare(B,n);
+    const regime=`${chip('Weekly '+V.wt.t,V.wt.t==='Up'?'pos':V.wt.t==='Down'?'neg':'amb')}${V.G4?chip('4-yr channel '+V.G4.pos.toFixed(0)+'% · trend '+(V.G4.growth>=0?'+':'')+V.G4.growth.toFixed(0)+'%/yr',''):''}${G6?chip('6-mo channel '+G6.pos.toFixed(0)+'% · trend '+(G6.growth>=0?'+':'')+G6.growth.toFixed(0)+'%/yr',G6.growth>=0?'':'neg'):''}${V.mkt?chip('Market '+(V.mkt.ok?'OK':'weak'),V.mkt.ok?'pos':'neg'):chip('Market filter: data pending','off')}`;
     const setups=['A','C','B'].map(id=>{const x=V.st[id],al=V.allowed.includes(id);
       return chip(`${x.name}: ${x.ready?'ready':x.forming?(id==='C'?x.detail:'forming'):(id==='C'?x.detail:'—')}${al?'':' (not in this regime)'}`,!al?'off':x.ready?'pos':x.forming?'amb':'')}).join('');
     const conf=V.conf==='yes'?chip('Confirmed','pos'):V.conf==='no'?chip('Selling pressure','neg'):chip('Neutral','amb');
-    const confTxt=`${conf} <span class="meta">5-day Ask ${(V.f5*100).toFixed(0)}% / Bid ${((1-V.f5)*100).toFixed(0)}% · OBV ${V.k.obv_ok?'new 20-session high':'below 20-session high'}</span>`;
+    const confTxt=`${conf} <span class="meta">1-day Ask <b class="${f1>=0.5?'pos':'neg'}">${(f1*100).toFixed(0)}%</b> / Bid ${((1-f1)*100).toFixed(0)}% · 5-day Ask ${(V.f5*100).toFixed(0)}% / Bid ${((1-V.f5)*100).toFixed(0)}% · OBV ${V.k.obv_ok?'new 20-session high':'below 20-session high'}</span>`;
     const focus=(V.allowed.find(id=>V.st[id].ready)||V.allowed.find(id=>V.st[id].forming)||V.allowed[0]);
     let risk='<span class="meta">No setup in play</span>';
     if(V.T.hold)risk=`Holding ${V.T.hold}% (Setup C) · stop <b>${f2(V.T.tr)}</b> (${((V.T.tr/L.close-1)*100).toFixed(1)}%) · exit if close &lt; EMA 21 ${f2(V.k&&setupC(B).e21[n])}`;
@@ -689,18 +707,60 @@ function renderBoard(){
       <div class="vstep"><div class="num">3</div><div><div class="ttl">Confirmation</div>${confTxt}</div></div>
       <div class="vstep"><div class="num">4</div><div><div class="ttl">Risk</div>${risk}</div></div>
       ${alerts.length?`<div class="warn">${alerts.join('<br>')}</div>`:''}
-      <div class="vbtns"><button class="go" data-s="${b.sym}" data-t="${pre}">Chart ›</button><button class="go" data-s="${b.sym}" data-t="trend">Trend &amp; Results ›</button></div></div>`}).join('');
+      <div class="vbtns"><button class="go" data-s="${b.sym}" data-t="${pre}">Chart ›</button><button class="go" data-s="${b.sym}" data-t="trend">Trend &amp; Results ›</button><button class="go" data-s="${b.sym}" data-t="levels">AVWAP vs Channels ›</button></div></div>`}).join('');
   el.innerHTML=`<div class="vgrid">${cards}</div>
     <div style="padding:2px 18px 0"><details class="rules"><summary>How the verdict works</summary>
       <ol>
-        <li><b>Regime</b> — weekly trend: <span class="pos">Up</span> = close above EMA 13 above EMA 26; <span class="neg">Down</span> = the reverse; otherwise Mixed. Market filter: the STI (SPDR STI ETF, ES3) must close above its weekly EMA 26 for new longs. The 4-year channel position is shown for context.</li>
+        <li><b>Regime</b> — weekly trend: <span class="pos">Up</span> = close above EMA 13 above EMA 26; <span class="neg">Down</span> = the reverse; otherwise Mixed. Market filter: the STI (SPDR STI ETF, ES3) must close above its weekly EMA 26 for new longs. The 4-year and 6-month regression channel positions and trends are shown for context (0% = trough line, 50% = trend line, 100% = peak line).</li>
         <li><b>Setup</b> — only setups that fit the regime count: <span class="pos">Up</span> → A (AVWAP pullback) and C (momentum); <span class="neg">Down</span> → B (mean reversion at −1σ/−2σ, half size); Mixed → none (watch only).</li>
-        <li><b>Confirmation</b> — volume must not show selling pressure (5-day Bid ≥ 60%). 5-day Ask ≥ 50% or OBV at a new 20-session high = confirmed.</li>
+        <li><b>Confirmation</b> — volume must not show selling pressure (5-day Bid ≥ 60%). 5-day Ask ≥ 50% or OBV at a new 20-session high = confirmed. The 1-day Ask/Bid split is shown for the latest session.</li>
         <li><b>Risk</b> — A and B need Target 2 ≥ 1.5R; C uses the 1.5 × ATR initial stop, then a 2 × ATR trail.</li>
       </ol>
       <p><b>Verdicts:</b> <span class="pos">BUY SETUP</span> = an allowed setup is ready and passes 3 and 4 · <span class="amb">WATCH</span> = forming, or ready but blocked by the market filter, volume or reward:risk · <span class="neg">NO TRADE</span> = nothing allowed is forming · <span class="pos">HOLDING</span> = a Setup C position is open.</p>
       <p class="meta">Daily close data, rules-based screen only. Verify on your broker terminal before acting.</p></details></div>`;
   el.querySelectorAll('button.go').forEach(x=>x.onclick=()=>{current=x.dataset.s;try{localStorage.setItem('bank',current)}catch(e){};setTab(x.dataset.t)});
+}
+/* ===== AVWAP vs REGRESSION CHANNELS (6-month and 4-year) ===== */
+function chanPos(G,price){const L=G.R.length-1,d=Math.log10(price)-G.fit[L];return d>=0?50+50*d/G.lines[100]:50-50*d/G.lines[0]}
+function chanLv(G){const L=G.R.length-1;const o={};[0,25,50,75,100].forEach(k=>o[k]=G.lv(k,L));return o}
+let lvlSel=null;
+function renderLevels(){
+  const el=document.getElementById('lvl');if(!lvlSel||!BANKS.some(b=>b.sym===lvlSel))lvlSel=current;
+  const pc=(v,base)=>{const x=(v/base-1)*100;return `<span class="${x>=0?'pos':'neg'}">${x>=0?'+':''}${x.toFixed(1)}%</span>`};
+  const pp=p=>p==null?'—':`<b class="${p>=75?'neg':p<=25?'pos':''}">${p.toFixed(0)}%</b>`;
+  const tr=g=>`<span class="${g>=0?'pos':'neg'}">${g>=0?'+':''}${g.toFixed(1)}%</span>`;
+  const rows=BANKS.map(b=>{
+    const B=bars(b.sym),n=B.length-1,L=B[n],A=avwap(B,anchors[b.sym]),a=A[n],G6=regChannel(B,0.5),G4=regChannel(B,4);
+    const grp=G=>{if(!G||!a)return '<td class="gl meta" colspan="7" style="text-align:center">—</td>';const v=chanLv(G);
+      return `<td class="gl">${tr(G.growth)}</td><td>${G.r2.toFixed(2)}</td><td>${f2(v[0])}</td><td>${f2(v[50])}</td><td>${f2(v[100])}</td><td>${pp(G.pos)}</td><td>${pp(chanPos(G,a.vw))}</td>`};
+    const conf=[];if(a)[[G6,'6m'],[G4,'4y']].forEach(([G,t])=>{if(!G)return;const v=chanLv(G);[0,25,50,75,100].forEach(k=>{if(Math.abs(v[k]/a.vw-1)<=0.015)conf.push(`${t} ${k}%`)})});
+    return `<tr data-s="${b.sym}"${b.sym===lvlSel?' class="sel"':''}><td><b>${b.nm}</b> <span class="meta">${b.sym.replace('.SI','')}</span></td><td>${f2(L.close)}</td>
+      <td class="gl">${a?f2(a.vw):'—'} <span class="meta">(${anchors[b.sym].slice(2)})</span></td><td>${a?f2(a.vw-a.sd)+' – '+f2(a.vw+a.sd):'—'}</td><td>${a?pc(L.close,a.vw):'—'}</td>
+      ${grp(G6)}${grp(G4)}<td class="gl" style="text-align:left">${conf.length?`<span class="amb">${conf.join(', ')}</span>`:'<span class="meta">none</span>'}</td></tr>`}).join('');
+  // level ladder for the selected stock: AVWAP bands + both channels, sorted by price
+  const b=BANKS.find(x=>x.sym===lvlSel),B=bars(lvlSel),n=B.length-1,L=B[n].close,A=avwap(B,anchors[lvlSel]),a=A[n],G6=regChannel(B,0.5),G4=regChannel(B,4);
+  const lv=[];if(a){lv.push(['AVWAP +2σ',a.vw+2*a.sd,'av'],['AVWAP +1σ',a.vw+a.sd,'av'],['AVWAP',a.vw,'av'],['AVWAP −1σ',a.vw-a.sd,'av'],['AVWAP −2σ',a.vw-2*a.sd,'av'])}
+  const nm={100:'peak',75:'upper',50:'trend line',25:'lower',0:'trough'};
+  [[G6,'6-mo'],[G4,'4-yr']].forEach(([G,t])=>{if(!G)return;const v=chanLv(G);[100,75,50,25,0].forEach(k=>lv.push([`${t} ${k}% (${nm[k]})`,v[k],'']))});
+  lv.sort((x,y)=>y[1]-x[1]);let lad='',placed=false;
+  lv.forEach(([t,v,c])=>{if(!placed&&L>=v){lad+=`<tr class="cur"><td>Last close ${B[n].time}</td><td>${f2(L)}</td><td></td></tr>`;placed=true}
+    lad+=`<tr class="${c}"><td>${t}</td><td>${f2(v)}</td><td>${pc(v,L)}</td></tr>`});
+  if(!placed)lad+=`<tr class="cur"><td>Last close ${B[n].time}</td><td>${f2(L)}</td><td></td></tr>`;
+  el.innerHTML=`<div class="tw" style="overflow-x:auto"><table id="lvlTbl"><thead>
+    <tr><th rowspan="2">Stock</th><th rowspan="2">Close</th><th class="grp" colspan="3">AVWAP</th><th class="grp" colspan="7">6-month regression channel</th><th class="grp" colspan="7">4-year regression channel</th><th class="grp" rowspan="2" style="text-align:left">Channel lines within ±1.5% of AVWAP</th></tr>
+    <tr><th class="gl">AVWAP (anchor)</th><th>±1σ band</th><th>Close vs AVWAP</th>
+      <th class="gl">Trend /yr</th><th>R²</th><th>0% trough</th><th>50% trend</th><th>100% peak</th><th>Close pos</th><th>AVWAP pos</th>
+      <th class="gl">Trend /yr</th><th>R²</th><th>0% trough</th><th>50% trend</th><th>100% peak</th><th>Close pos</th><th>AVWAP pos</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>
+    <div style="display:grid;grid-template-columns:minmax(0,560px) 1fr;gap:14px;margin-top:12px;align-items:start">
+      <div class="lvlbox"><h3 style="margin:0 0 6px">Level ladder — ${b.nm} <span class="meta">${lvlSel.replace('.SI','')} · click a row above to switch</span></h3><table id="ladTbl"><thead><tr><th>Level</th><th>Price</th><th>vs close</th></tr></thead><tbody>${lad}</tbody></table></div>
+      <div class="note">
+        <p><b>How to read it.</b> <b>Pos</b> = where a price sits in the channel: 0% = trough line, 50% = regression (trend) line, 100% = peak line. Values below 0% or above 100% mean the price is outside the channel.</p>
+        <p><b>AVWAP pos</b> places the AVWAP itself inside each channel. AVWAP near the 50% line = the average holder's cost sits on the trend. AVWAP near 0–25% = cost base sits low in the channel (support zone). Near 75–100% = cost base is stretched.</p>
+        <p><b>Confluence</b> lists channel lines within ±1.5% of the AVWAP. Two independent levels at the same price make that zone more important as support or resistance.</p>
+        <p><b>Trend /yr</b> = growth rate of the regression line; <b>R²</b> = how well a straight trend fits (1 = perfect). 6-month = last ~126 sessions; 4-year = last 4 years of daily closes (log scale).</p>
+        <p class="meta">Daily close data, levels as of the last bar. Verify on your broker terminal before acting.</p></div></div>`;
+  el.querySelectorAll('#lvlTbl tbody tr').forEach(r=>r.onclick=()=>{lvlSel=r.dataset.s;current=lvlSel;renderLevels()});
 }
 function renderSummary(active){
   const el=document.getElementById('summary');el.innerHTML='';
@@ -740,6 +800,7 @@ show=function(sym){
   try{localStorage.setItem('bank',sym)}catch(e){}
   charts.forEach(c=>c.remove());charts=[];wcharts.forEach(c=>c.remove());wcharts=[];
   if(TAB==='overview'){renderSummary(sym);renderBoard();renderHistory(sym);return}
+  if(TAB==='levels'){lvlSel=sym;renderLevels();return}
   const AV=TAB==='avwap',MO=TAB==='momentum';
   if(TAB==='trend'){
     const B=bars(sym),W=document.querySelector('.charts').clientWidth-12;
@@ -916,12 +977,12 @@ show=function(sym){
 };
 
 
-document.getElementById('foot').innerHTML='Source: Yahoo Finance chart API (query1.finance.yahoo.com), daily OHLCV, prices unadjusted for dividends. Ask/bid volume: from broker time &amp; sales (delta.json, auction prints excluded) where imported, otherwise estimated as ask share = (C−L)/(H−L) of the day’s volume. Order-flow panel: daily delta = ask − bid volume; CVD summed from the AVWAP anchor bar. AVWAP uses typical price (H+L+C)/3 × volume from the anchor bar onward. Dividend announcement dates (config.json): DBS newsroom (6 Aug & 5 Nov 2026), OCBC media release (7 Aug 2026), UOB 1H26 results (7 Aug 2026). Data refreshes on weekdays after SGX close via GitHub Actions — verify against your broker terminal before acting.';
-let current='D05.SI';try{current=localStorage.getItem('bank')||current}catch(e){}
+document.getElementById('foot').innerHTML='Source: Yahoo Finance chart API (query1.finance.yahoo.com), daily OHLCV, prices unadjusted for dividends. Ask/bid volume: from broker time &amp; sales (delta.json, auction prints excluded) where imported, otherwise estimated as ask share = (C−L)/(H−L) of the day’s volume. Order-flow panel: daily delta = ask − bid volume; CVD summed from the AVWAP anchor bar. AVWAP uses typical price (H+L+C)/3 × volume from the anchor bar onward. Default AVWAP anchors = latest results/dividend announcement per stock (config.json). Market filter: SPDR STI ETF (ES3). Setup rules were tuned on SGX banks — treat signals on other stocks as untested. Data refreshes on weekdays after SGX close via GitHub Actions — verify against your broker terminal before acting.';
+let current='Z74.SI';try{current=localStorage.getItem('bank')||current}catch(e){}
 /* ===== TABS: overview · avwap (Setups A & B) · momentum (Setup C) · weekly ===== */
 /* Tabs: Today (overview) · Chart (preset: avwap = Pullback, momentum = Momentum) · Trend & Results (trend) */
-const MODES=['overview','avwap','momentum','trend'];
-const HASH={'':'overview',today:'overview',overview:'overview',chart:null,pullback:'avwap',avwap:'avwap',momentum:'momentum',trend:'trend',weekly:'trend',regression:'trend'};
+const MODES=['overview','avwap','momentum','trend','levels'];
+const HASH={'':'overview',today:'overview',overview:'overview',chart:null,pullback:'avwap',avwap:'avwap',momentum:'momentum',trend:'trend',weekly:'trend',regression:'trend',levels:'levels'};
 let PRESET='avwap';try{PRESET=localStorage.getItem('preset')||'avwap'}catch(e){}
 const fromHash=()=>{const h=location.hash.slice(1);const m=HASH[h];return h==='chart'?PRESET:(m===undefined?'overview':m)};
 let TAB=fromHash();
