@@ -60,6 +60,19 @@ def parse(res):
         d = datetime.fromtimestamp(t + off, timezone.utc).date()  # exchange-local trading date
         rows[day_ts(d)] = [day_ts(d), round(vals[0], 3), round(vals[1], 3), round(vals[2], 3),
                            round(vals[3], 3), int(vals[4])]
+    # Yahoo sometimes freezes the daily bar at an intraday snapshot (e.g. 18 Dec 2026:
+    # DBS bar stuck at 10:29 SGT values, volume 1.7M) while meta carries the real
+    # session numbers. If meta is for the same date, rebuild the last bar from it.
+    m = res["meta"]
+    mt, px = m.get("regularMarketTime"), m.get("regularMarketPrice")
+    if mt and px:
+        d = datetime.fromtimestamp(mt + off, timezone.utc).date()
+        k = day_ts(d)
+        bar = rows.get(k)
+        hi, lo, vol = m.get("regularMarketDayHigh"), m.get("regularMarketDayLow"), m.get("regularMarketVolume")
+        if bar and hi and lo and vol and (int(vol) > bar[5] or round(px, 3) != bar[4]):
+            rows[k] = [k, bar[1], round(max(hi, bar[2]), 3), round(min(lo, bar[3]), 3), round(px, 3), int(vol)]
+            print(f"  patched {d} from meta: C {bar[4]} -> {round(px, 3)}, vol {bar[5]} -> {int(vol)}", file=sys.stderr)
     return rows
 
 
