@@ -1,0 +1,7 @@
+{
+  "_help": "Manual corrections, used only if both Yahoo and the SGX feed give a wrong bar. Format: \"SYMBOL\": {\"YYYY-MM-DD\": [Open, High, Low, Close, Volume]} using figures from your broker terminal. Applied last, on every run. Delete an entry once the feeds have caught up.",
+  "D05.SI": {},
+  "O39.SI": {},
+  "U11.SI": {},
+  "ES3.SI": {}
+}
