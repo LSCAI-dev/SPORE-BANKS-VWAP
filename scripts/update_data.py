@@ -93,12 +93,59 @@ def via_yfinance(sym):
     return rows
 
 
+SGX_URL = ("https://api.sgx.com/securities/v1.1?excludetypes=bonds"
+           "&params=nc,lt,o,h,l,vl,trading_time")
+OVR = Path(__file__).resolve().parent.parent / "overrides.json"
+
+
+def sgx_today():
+    """Latest session O/H/L/last/volume for every SGX counter, straight from SGX's
+    public securities feed (the one sgx.com's own price pages use). Used to repair
+    Yahoo bars that froze intraday. Returns {code: [day_ts, o, h, l, c, vol]}."""
+    req = urllib.request.Request(SGX_URL, headers={"User-Agent": UA, "Accept": "application/json",
+                                                   "Origin": "https://www.sgx.com", "Referer": "https://www.sgx.com/"})
+    with urllib.request.urlopen(req, timeout=25) as r:
+        j = json.load(r)
+    rows = j.get("data", {}).get("prices") or j.get("data") or []
+    out = {}
+    for x in rows if isinstance(rows, list) else []:
+        try:
+            code, tt = x.get("nc"), str(x.get("trading_time") or "")
+            o, h, l, c, v = (float(x[k]) for k in ("o", "h", "l", "lt", "vl"))
+            if not code or not tt or min(o, h, l, c) <= 0:
+                continue
+            d = datetime.strptime(tt[:8], "%Y%m%d").date() if tt[:8].isdigit() else datetime.fromisoformat(tt[:10]).date()
+            out[code] = [day_ts(d), round(o, 3), round(h, 3), round(l, 3), round(c, 3), int(round(v * 1000))]
+        except Exception:
+            continue
+    return out
+
+
+def overrides():
+    """Manual corrections: {"D05.SI": {"2026-12-18": [O, H, L, C, Volume]}} - applied last."""
+    if not OVR.exists():
+        return {}
+    out = {}
+    for sym, days in json.loads(OVR.read_text()).items():
+        if sym.startswith("_"):
+            continue
+        for ds, v in days.items():
+            d = datetime.fromisoformat(ds).date()
+            out.setdefault(sym, {})[day_ts(d)] = [day_ts(d)] + [float(a) for a in v[:4]] + [int(v[4])]
+    return out
+
+
 def main():
     old = json.loads(OUT.read_text())["symbols"] if OUT.exists() else {}
     out = {"updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "source": "Yahoo Finance chart API", "symbols": {}}
     cutoff = day_ts((datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)).date())
     failures = 0
+    try:
+        sgx = sgx_today(); print(f"SGX feed: {len(sgx)} counters")
+    except Exception as e:
+        sgx = {}; print(f"SGX feed unavailable ({e}); Yahoo only", file=sys.stderr)
+    ovr = overrides()
     for s in SYMBOLS:
         merged = {r[0]: r for r in old.get(s, [])}        # 1) keep what we already have
         try:
@@ -112,6 +159,16 @@ def main():
             except Exception as e2:
                 print(f"{s}: yfinance failed too ({e2}); keeping existing bars", file=sys.stderr)
                 failures += 1; src = "unchanged"
+        g = sgx.get(s.split(".")[0])
+        if g:
+            y = merged.get(g[0])
+            if (y is None and g[0] > max(merged, default=0)) or (y and (g[5] > y[5] or g[4] != y[4])):
+                print(f"  {s} {datetime.fromtimestamp(g[0], timezone.utc).date()}: SGX bar used "
+                      f"(C {y[4] if y else '-'} -> {g[4]}, vol {y[5] if y else '-'} -> {g[5]})")
+                merged[g[0]] = g
+        for k, r in ovr.get(s, {}).items():
+            print(f"  {s} {datetime.fromtimestamp(k, timezone.utc).date()}: manual override C {r[4]}")
+            merged[k] = r
         rows = sorted((r for r in merged.values() if r[0] >= cutoff), key=lambda r: r[0])
         out["symbols"][s] = rows
         prev_last = old.get(s, [[0]])[-1][0] if old.get(s) else 0
